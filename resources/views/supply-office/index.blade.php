@@ -82,22 +82,23 @@
         </a>
     </div>
 
-    <section class="rounded-3xl border border-cyan-200 bg-white p-6 shadow-sm ring-1 ring-cyan-100">
-        <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2 class="text-xl font-semibold text-slate-900">Availability Review Required</h2>
-                <p class="mt-1 text-sm text-slate-600">The venue is confirmed. Check each venue on the calendar, then confirm or mark unavailable.</p>
-            </div>
-            <span class="rounded-full bg-cyan-100 px-3 py-1 text-xs font-semibold text-cyan-800">{{ $availabilityReviewQueue->total() }} waiting</span>
-        </div>
+    {{-- FIX-08: shared review-queue layout; description per role. --}}
+    <x-review-queue
+        heading="Availability Review Required"
+        :description="auth()->user()->isFinalApprover()
+            ? 'Review the venue availability verification and scheduling details before proceeding with the final reservation decision.'
+            : 'Review the venue availability verification and check the calendar for any scheduling conflicts before proceeding with the Supply Office review.'"
+        :count="$availabilityReviewQueue->total()"
+        class="mb-0 p-6 sm:p-6">
         @forelse($availabilityReviewQueue as $availabilityRequest)
             @php($availabilityGroup = 'supply-availability-' . $availabilityRequest->id)
-            <article class="mb-4 rounded-2xl border border-slate-200 p-4 last:mb-0">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <a href="{{ route('request.show', $availabilityRequest->id) }}" class="font-semibold text-slate-900 hover:text-cyan-700">{{ $availabilityRequest->control_number }} — {{ $availabilityRequest->name_of_activity }}</a>
-                        <div class="mt-1 space-y-1 text-sm text-slate-600">
-                            <p>{{ $availabilityRequest->requester?->name ?? 'Unknown' }}</p>
+            <x-review-queue-item
+                :href="route('request.show', $availabilityRequest->id)"
+                :reference="$availabilityRequest->control_number"
+                :title="$availabilityRequest->name_of_activity"
+                :subtitle="($availabilityRequest->requester?->name ?? 'Unknown') . ($availabilityRequest->department ? ' · ' . $availabilityRequest->department : '')"
+                badge="Availability check required">
+                        <div class="space-y-1 text-sm text-slate-600">
                             @foreach($availabilityRequest->getVenueScheduleSummaries() as $schedule)
                                 <div class="flex flex-wrap items-center gap-2">
                                     <p>{{ $schedule['venue'] }} · {{ $schedule['label'] }}</p>
@@ -119,7 +120,7 @@
                         @if($availabilityRequest->is_emergency)
                             <p class="mt-2 text-sm font-semibold text-amber-700">Urgent: validate the attached proposal or memorandum order before confirming.</p>
                         @endif
-                    </div>
+                <x-slot:actions>
                     <div data-availability-actions="{{ $availabilityGroup }}" class="hidden flex flex-wrap gap-2">
                         <form method="POST" action="{{ route('supply-office.requests.availability-review') }}" data-availability-confirm="{{ $availabilityGroup }}" data-swal-confirm data-swal-title="Confirm venue and equipment availability?" data-swal-text="This request will move to equipment custodian review. The server will recheck conflicts before saving." data-swal-confirm-text="Yes, confirm availability" data-swal-confirm-color="#059669" class="flex flex-wrap items-center gap-2">
                             @csrf
@@ -152,15 +153,15 @@
                             <button type="submit" class="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Confirm Availability & Send to Equipment Custodians</button>
                         </form>
                     </div>
-                </div>
-            </article>
+                </x-slot:actions>
+            </x-review-queue-item>
         @empty
             <p class="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">No requests are waiting for Supply Office availability confirmation. Requests appear here after their venue custodian confirms the venue.</p>
         @endforelse
         @if($availabilityReviewQueue->hasPages())
             <div class="mt-4">{{ $availabilityReviewQueue->links() }}</div>
         @endif
-    </section>
+    </x-review-queue>
 
     @if($venueRescheduleQueue->isNotEmpty())
         <section class="rounded-3xl border border-amber-200 bg-white p-6 shadow-sm" aria-labelledby="venue-reschedule-heading">

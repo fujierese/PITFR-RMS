@@ -9,7 +9,7 @@
     $actionLabel = ['new' => 'Review and forward', 'approved' => 'Inform outsider', 'ongoing' => 'Coordinate'];
 @endphp
 <div class="mx-auto max-w-7xl space-y-6">
-    <x-page-header eyebrow="IGP" title="Reservation Management" description="Review outsider inquiries, forward them to the venue custodian, and coordinate institutional requirements after the Supply Office approves. The Supply Office makes every reservation decision; payment is arranged outside PITFR." />
+    <x-page-header eyebrow="IGP · Reservation Management" title="Reservation Requests" description="Review reservation inquiries submitted for external clients and coordinate with the Supply Office regarding venue availability. The Supply Office makes every reservation decision; payment is arranged outside PITFR." />
 
     <x-search-filter-bar :action="route('igp.index')" :search="$search ?? ''" :hidden="$section !== '' ? ['section' => $section] : []" placeholder="Search control number, activity, client, organization, venue or date" />
     @if(($search ?? '') !== '')
@@ -33,12 +33,10 @@
 
     @foreach($visible as $key => $info)
         @php $items = $groups[$key]; @endphp
-        <section id="igp-{{ $key }}" aria-labelledby="igp-{{ $key }}-heading" class="scroll-mt-24 rounded-[28px] border border-slate-200 bg-white p-5 shadow-sm sm:p-6" data-igp-section="{{ $key }}">
-            <div class="border-b border-slate-200 pb-3">
-                <h2 id="igp-{{ $key }}-heading" class="text-lg font-semibold text-slate-900">{{ $info['label'] }}</h2>
-                <p class="mt-1 text-sm text-slate-500">{{ $info['hint'] }}</p>
-            </div>
-
+        {{-- FIX-08: shared review-queue layout. --}}
+        <x-review-queue :id="'igp-' . $key . '-heading'" :heading="$info['label']" :description="$info['hint']"
+            :count="$counts[$key] ?? 0" :count-label="$key === 'closed' ? 'in 60 days' : 'need IGP action'"
+            :data-igp-section="$key" class="scroll-mt-24">
             @forelse($items as $inquiry)
                 @include('igp.partials.inquiry-row', ['inquiry' => $inquiry, 'button' => IgpInquiries::needsIgp($inquiry) ? ($actionLabel[$key] ?? 'View details') : 'View details'])
             @empty
@@ -55,7 +53,7 @@
                     @endforeach
                 </div>
             @endif
-        </section>
+        </x-review-queue>
     @endforeach
 </div>
 @endsection

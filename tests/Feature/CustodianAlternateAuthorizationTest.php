@@ -94,7 +94,7 @@ class CustodianAlternateAuthorizationTest extends TestCase
             ->assertDontSee('name="search"', false)
             ->assertSee('data-calendar-today-link', false)
             ->assertSee('href="' . $todayCalendarUrl . '"', false)
-            ->assertSee('Venue Availability Review Required')
+            ->assertSee('Availability Review Required') // FIX-08 heading
             ->assertSee('1 waiting')
             ->assertSee('Venue check waiting')
             ->assertSee('Availability check required')
