@@ -1145,6 +1145,20 @@
                                     </select>
                                     @error('decline_reason')<span class="mt-1 block text-xs text-red-600">{{ $message }}</span>@enderror
                                 </label>
+                                {{-- FIX-01: which of your items, and how many, cannot be provided. --}}
+                                <fieldset class="rounded-xl border border-red-100 bg-white p-3">
+                                    <legend class="px-1 text-sm font-medium text-slate-700">Unavailable equipment and quantity</legend>
+                                    <div class="space-y-2">
+                                        @foreach($request->getAssignedEquipmentForCustodian((int) auth()->user()->id) as $declineItem => $declineQty)
+                                            <label class="flex items-center justify-between gap-3 text-sm text-slate-700">
+                                                <span>{{ $declineItem }} <span class="text-xs text-slate-500">({{ $declineQty }} requested)</span></span>
+                                                <input type="number" name="unavailable[{{ $declineItem }}]" min="0" max="{{ $declineQty }}" value="{{ old('unavailable.' . $declineItem, $declineQty) }}" class="w-24 rounded-lg border border-slate-300 px-2 py-1 text-sm">
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    <p class="mt-1 text-xs text-slate-500">Enter 0 for items you can provide in full.</p>
+                                    @error('unavailable')<span class="mt-1 block text-xs text-red-600">{{ $message }}</span>@enderror
+                                </fieldset>
                                 <label class="block text-sm font-medium text-slate-700">Remarks <span class="font-normal text-slate-500">(required for "another operational reason")</span>
                                     <textarea name="notes" rows="2" maxlength="1000" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm" placeholder="Add details, e.g. which unit is affected">{{ old('notes') }}</textarea>
                                     @error('notes')<span class="mt-1 block text-xs text-red-600">{{ $message }}</span>@enderror

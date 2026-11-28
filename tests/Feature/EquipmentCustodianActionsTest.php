@@ -175,4 +175,31 @@ class EquipmentCustodianActionsTest extends TestCase
         $this->assertSame('pending', $request->status, 'Declining included equipment does not reject the venue reservation.');
         $this->assertSame('approved', $request->venue_status);
     }
+
+    public function test_decline_identifies_the_unavailable_item_and_quantity(): void
+    {
+        // FIX-01: which equipment and how many units cannot be provided; the reservation stays pending.
+        $request = $this->makeRequest(['equipment_quantities' => ['Projector' => 4]]);
+
+        $this->actingAs($this->custodian)->get(route('request.show', $request))->assertOk()
+            ->assertSee('Unavailable equipment and quantity')->assertSee('name="unavailable[Projector]"', false);
+
+        $this->actingAs($this->custodian)->post(route('request.custodian.reject', $request), ['decline_reason' => 'quantity', 'unavailable' => ['Projector' => 9]])
+            ->assertSessionHasErrors('unavailable');
+        $this->actingAs($this->custodian)->post(route('request.custodian.reject', $request), ['decline_reason' => 'quantity', 'unavailable' => ['Speaker' => 1]])
+            ->assertSessionHasErrors('unavailable');
+        $this->actingAs($this->custodian)->post(route('request.custodian.reject', $request), ['decline_reason' => 'quantity', 'unavailable' => ['Projector' => 0]])
+            ->assertSessionHasErrors('unavailable');
+        $this->actingAs($this->custodian)->post(route('request.custodian.reject', $request), ['decline_reason' => 'quantity', 'unavailable' => ['Projector' => 2]])
+            ->assertSessionHasErrors('notes');
+
+        $this->actingAs($this->custodian)->post(route('request.custodian.reject', $request), [
+            'decline_reason' => 'quantity', 'unavailable' => ['Projector' => 2], 'notes' => 'Only 2 projectors are free that day.',
+        ])->assertSessionHasNoErrors();
+
+        $request->refresh();
+        $this->assertSame('pending', $request->status);
+        $this->assertStringContainsString('Projector: 2 of 4 unavailable', $request->equipment_notes);
+        $this->assertDatabaseHas('request_histories', ['facility_request_id' => $request->id, 'action' => 'equipment_declined']);
+    }
 }

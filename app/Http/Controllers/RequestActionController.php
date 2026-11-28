@@ -846,14 +846,43 @@ class RequestActionController extends Controller
         $validated = $request->validate([
             'decline_reason' => ['required', Rule::in(array_keys(EquipmentCustodianDecision::DECLINE_REASONS))],
             'notes' => ['nullable', 'required_if:decline_reason,other', 'string', 'max:1000'],
+            'unavailable' => ['nullable', 'array'],
+            'unavailable.*' => ['nullable', 'integer', 'min:0'],
         ], [
             'decline_reason.required' => 'Choose why the equipment cannot be provided.',
             'decline_reason.in' => 'Choose one of the listed reasons.',
             'notes.required_if' => 'Explain the reason in the remarks.',
         ]);
+        // FIX-01: identify the unavailable equipment and quantity (own items only; at most
+        // the requested quantity). Without a breakdown, all assigned items are unavailable.
+        $assigned = $facilityRequest->getAssignedEquipmentForCustodian($user->id);
+        $unavailable = [];
+        foreach ((array) ($validated['unavailable'] ?? []) as $item => $quantity) {
+            $match = collect(array_keys($assigned))->first(fn ($name) => mb_strtolower(trim($name)) === mb_strtolower(trim((string) $item)));
+            if ($match === null) {
+                return redirect()->back()->withErrors(['unavailable' => 'You can only decline equipment assigned to you.'])->withInput();
+            }
+            if ((int) $quantity > (int) $assigned[$match]) {
+                return redirect()->back()->withErrors(['unavailable' => "{$match}: no more than the {$assigned[$match]} requested can be unavailable."])->withInput();
+            }
+            if ((int) $quantity > 0) {
+                $unavailable[$match] = (int) $quantity;
+            }
+        }
+        if ($request->has('unavailable') && $unavailable === []) {
+            return redirect()->back()->withErrors(['unavailable' => 'Enter the quantity that cannot be provided for at least one item.'])->withInput();
+        }
+        if ($unavailable === []) {
+            $unavailable = array_map('intval', $assigned);
+        }
+        if ($validated['decline_reason'] === 'quantity' && trim((string) ($validated['notes'] ?? '')) === ''
+            && collect($unavailable)->contains(fn ($qty, $item) => $qty < (int) ($assigned[$item] ?? 0))) {
+            return redirect()->back()->withErrors(['notes' => 'Explain how many can be provided instead.'])->withInput();
+        }
         $reason = EquipmentCustodianDecision::declineReasonLabel($validated['decline_reason']);
         $remarks = trim((string) ($validated['notes'] ?? ''));
-        $summary = $reason . ($remarks !== '' ? '. Remarks: ' . $remarks : '');
+        $breakdown = collect($unavailable)->map(fn ($qty, $item) => "{$item}: {$qty} of " . ($assigned[$item] ?? $qty) . ' unavailable')->implode('; ');
+        $summary = $reason . ($breakdown !== '' ? ' (' . $breakdown . ')' : '') . ($remarks !== '' ? '. Remarks: ' . $remarks : '');
 
         DB::beginTransaction();
 
