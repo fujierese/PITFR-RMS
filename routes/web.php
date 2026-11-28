@@ -147,6 +147,8 @@ Route::middleware(['auth', 'role:admin,supply_office'])->prefix('supply-office')
     Route::get('/requests/approved', [SupplyOfficeController::class, 'approvedRequests'])->name('supply-office.requests.approved');
     Route::get('/requests/rejected', [SupplyOfficeController::class, 'rejectedRequests'])->name('supply-office.requests.rejected');
     Route::get('/requests/needs-reschedule', [SupplyOfficeController::class, 'needsRescheduleRequests'])->name('supply-office.requests.needs-reschedule');
+    Route::get('/requests/for-revision', [SupplyOfficeController::class, 'revisionRequests'])->name('supply-office.requests.revision');
+    Route::get('/requests/confirmed', [SupplyOfficeController::class, 'confirmedRequests'])->name('supply-office.requests.confirmed');
     Route::get('/requests/returns', [SupplyOfficeController::class, 'equipmentReturns'])->name('supply-office.requests.returns');
     Route::get('/final-approval', [SupplyOfficeController::class, 'finalApprovalRequests'])->name('supply-office.final-approval');
     Route::middleware('role:admin')->group(function (): void {

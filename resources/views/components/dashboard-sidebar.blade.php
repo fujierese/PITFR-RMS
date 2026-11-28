@@ -91,48 +91,39 @@
                 'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l9-9 9 9v9a2 2 0 01-2 2H5a2 2 0 01-2-2v-9z"/></svg>',
             ];
 
-            // Requests & Approvals
+            $queueIcons = [
+                'all' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>',
+                'pending' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+                'rescheduling' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>',
+                'revision' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>',
+                'confirmed' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>',
+                'final_approval' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>',
+                'approved' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+            ];
+            $queueCounts = \App\Support\ReservationQueues::counts($user);
+            // FIX-02: one Reservation Management group; Rejected Requests is no longer listed.
             $navigation[] = [
-                'section' => 'Requests',
+                'section' => 'Reservation Management',
                 'type' => 'section-header',
             ];
-            $navigation[] = [
-                'key' => 'pending-requests',
-                'label' => 'Pending Requests',
-                'route' => route('supply-office.requests.pending'),
-                'route_name' => 'supply-office.requests.pending',
-                'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+            $supplyRoutes = [
+                'pending' => ['pending-requests', 'supply-office.requests.pending'],
+                'rescheduling' => ['for-rescheduling', 'supply-office.requests.needs-reschedule'],
+                'revision' => ['for-revision', 'supply-office.requests.revision'],
+                'confirmed' => ['confirmed-requests', 'supply-office.requests.confirmed'],
+                'final_approval' => ['final-approval', 'supply-office.requests.final-approval'],
+                'approved' => ['final-approved-activities', 'supply-office.requests.approved'],
             ];
-            $navigation[] = [
-                'key' => 'needs-revision',
-                'label' => 'Needs Revision',
-                'route' => route('supply-office.requests.needs-reschedule'),
-                'route_name' => 'supply-office.requests.needs-reschedule',
-                'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-            ];
-            if ($user->isFinalApprover()) {
+            foreach (\App\Support\ReservationQueues::listsFor($user) as $queue) {
                 $navigation[] = [
-                    'key' => 'final-approval',
-                    'label' => 'Final Approval',
-                    'route' => route('supply-office.requests.final-approval'),
-                    'route_name' => 'supply-office.requests.final-approval',
-                    'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+                    'key' => $supplyRoutes[$queue][0],
+                    'label' => \App\Support\ReservationQueues::LABELS[$queue],
+                    'route' => route($supplyRoutes[$queue][1]),
+                    'route_name' => $supplyRoutes[$queue][1],
+                    'icon' => $queueIcons[$queue],
+                    'badge' => ($queueCounts[$queue] ?? 0) > 0 ? $queueCounts[$queue] : null,
                 ];
             }
-            $navigation[] = [
-                'key' => 'final-approved-activities',
-                'label' => 'Approved Requests',
-                'route' => route('supply-office.requests.approved'),
-                'route_name' => 'supply-office.requests.approved',
-                'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m7 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-            ];
-            $navigation[] = [
-                'key' => 'rejected-requests',
-                'label' => 'Rejected Requests',
-                'route' => route('supply-office.requests.rejected'),
-                'route_name' => 'supply-office.requests.rejected',
-                'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 9l-6 6m0-6l6 6m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-            ];
 
             // Calendar
             $navigation[] = [
@@ -247,27 +238,29 @@
                 'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l9-9 9 9v9a2 2 0 01-2 2H5a2 2 0 01-2-2v-9z"/></svg>',
             ];
 
+            $queueIcons = [
+                'all' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>',
+                'pending' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+                'rescheduling' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>',
+                'revision' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>',
+                'confirmed' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>',
+                'final_approval' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>',
+                'approved' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+            ];
+            $queueCounts = \App\Support\ReservationQueues::counts($user);
+            // FIX-02: Reservation Management for custodians (only requests with their resources).
             $navigation[] = [
-                'section' => 'Requests',
+                'section' => 'Reservation Management',
                 'type' => 'section-header',
             ];
-            foreach ([
-                ['key' => 'reservations-all', 'label' => 'All Requests', 'filter' => 'all'],
-                ['key' => 'reservations-pending', 'label' => 'Pending Requests', 'filter' => 'pending'],
-                ['key' => 'reservations-approved', 'label' => 'Approved Requests', 'filter' => 'approved'],
-                ['key' => 'reservations-rejected', 'label' => 'Rejected Requests', 'filter' => 'rejected'],
-            ] as $reservationLink) {
+            foreach (\App\Support\ReservationQueues::listsFor($user) as $queue) {
                 $navigation[] = [
-                    'key' => $reservationLink['key'],
-                    'label' => $reservationLink['label'],
-                    'route' => route('custodian.index', ['filter' => $reservationLink['filter']]),
+                    'key' => 'reservations-' . $queue,
+                    'label' => \App\Support\ReservationQueues::LABELS[$queue],
+                    'route' => route('custodian.index', ['filter' => $queue]),
                     'route_name' => 'custodian.index',
-                    'icon' => match ($reservationLink['filter']) {
-                        'pending' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-                        'approved' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-                        'rejected' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 9l-6 6m0-6l6 6m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
-                        default => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2m-1-2h-2a2 2 0 00-2 2v2h6V5a2 2 0 00-2-2z"/></svg>',
-                    },
+                    'icon' => $queueIcons[$queue],
+                    'badge' => ($queueCounts[$queue] ?? 0) > 0 ? $queueCounts[$queue] : null,
                 ];
             }
 
@@ -536,7 +529,11 @@
     } elseif ($currentRoute === 'supply-office.requests.pending') {
         $activeKey = 'pending-requests';
     } elseif ($currentRoute === 'supply-office.requests.needs-reschedule') {
-        $activeKey = 'needs-revision';
+        $activeKey = 'for-rescheduling';
+    } elseif ($currentRoute === 'supply-office.requests.revision') {
+        $activeKey = 'for-revision';
+    } elseif ($currentRoute === 'supply-office.requests.confirmed') {
+        $activeKey = 'confirmed-requests';
     } elseif ($currentRoute === 'supply-office.requests.final-approval') {
         $activeKey = 'final-approval';
     } elseif ($currentRoute === 'supply-office.requests.rejected') {
@@ -560,8 +557,9 @@
     } elseif ($currentRoute === 'custodian.index') {
         $activeKey = request()->has('filter') ? match (request()->query('filter')) {
             'pending' => 'reservations-pending',
-            'approved' => 'reservations-approved',
-            'rejected' => 'reservations-rejected',
+            'rescheduling' => 'reservations-rescheduling',
+            'revision' => 'reservations-revision',
+            'confirmed', 'approved' => 'reservations-confirmed',
             default => 'reservations-all',
         } : 'dashboard';
     } elseif ($currentRoute === 'custodian.venue' || $currentRoute === 'custodian.equipment') {
@@ -635,7 +633,7 @@
                         <span>{{ $item['label'] }}</span>
                         @if($item['key'] === 'notifications' && $notificationCount > 0)
                             <span class="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-semibold text-white" data-unread-badge>{{ $notificationCount }}</span>
-                        @elseif((($item['key'] ?? '') === 'verifications' || str_starts_with((string) ($item['key'] ?? ''), 'igp-')) && !empty($item['badge']))
+                        @elseif(($item['key'] ?? '') !== 'notifications' && !empty($item['badge']))
                             <span class="ml-auto rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-white">{{ $item['badge'] }}</span>
                         @endif
                     </a>

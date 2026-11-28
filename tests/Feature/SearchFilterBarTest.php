@@ -28,7 +28,7 @@ class SearchFilterBarTest extends TestCase
         $custodian = User::factory()->create(['role' => 'custodian-venue']);
         Venue::create(['name' => 'Covered Court', 'capacity' => 300, 'custodian_id' => $custodian->id, 'is_active' => true]);
 
-        foreach (['pending', 'approved', 'all'] as $filter) {
+        foreach (['pending', 'confirmed', 'all'] as $filter) { // FIX-02 lists
             $html = $this->actingAs($custodian)->get(route('custodian.index', ['filter' => $filter, 'sort' => 'latest']))->assertOk()->getContent();
             $this->assertSharedBar($html);
             $this->assertStringContainsString('<input type="hidden" name="filter" value="' . $filter . '">', $html);

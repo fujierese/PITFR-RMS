@@ -1,13 +1,13 @@
 @extends('layouts.app')
-@section('title', $filter === 'all' ? 'All Requests' : ucfirst($filter) . ' Requests')
+@section('title', \App\Support\ReservationQueues::LABELS[$filter] ?? ucfirst($filter) . ' Requests')
 
 @section('content')
 
 <div class="mb-6">
     <x-page-header
         eyebrow="Requests"
-        :title="$filter === 'all' ? 'All Requests' : ucfirst($filter) . ' Requests'"
-        :description="$filter === 'all' ? 'Manage facility requests, track assigned resources, and review approvals from a single page.' : 'Review ' . $filter . ' requests assigned to your ' . $custodianType . ' resources.'"
+        :title="\App\Support\ReservationQueues::LABELS[$filter] ?? ucfirst($filter) . ' Requests'"
+        :description="match ($filter) { 'pending' => 'Requests waiting for your review of your assigned ' . $custodianType . ' resources.', 'rescheduling' => 'Requests that need a new date or time.', 'revision' => 'Requests returned to the requestor for corrections or missing information.', 'confirmed' => 'Requests where you confirmed your assigned ' . $custodianType . '. This is not the final reservation approval.', default => 'Every request that includes your assigned ' . $custodianType . ' resources.' }"
         accent="slate"
     >
         <x-slot:actions>

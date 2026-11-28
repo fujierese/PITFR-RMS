@@ -178,8 +178,10 @@ class PastReservationListVisibilityTest extends TestCase
             ->assertSee('Schedule')
             ->assertSee($expectedRange);
 
+        // FIX-02: an availability-confirmed request is in the Supply Office's Confirmed Requests.
+        $reservation->update(['venue_status' => 'approved']);
         $this->actingAs($admin)
-            ->get(route('supply-office.requests.pending'))
+            ->get(route('supply-office.requests.confirmed'))
             ->assertOk()
             ->assertSee('Venue Schedules')
             ->assertSee($expectedRange);

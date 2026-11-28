@@ -120,15 +120,14 @@ class CustodianController extends Controller
             return true;
         });
 
-        if ($custodianType === 'equipment') {
-            if ($filter !== 'all') {
-                $requests = $requests->filter(fn($r) => $r->custodian_status === $filter);
-            }
-        } else {
-            $statusField = $custodianType . '_status';
-            if ($filter !== 'all') {
-                $requests = $requests->filter(fn($r) => $r->$statusField === $filter);
-            }
+        // FIX-02: Pending / For Rescheduling / For Revision / Confirmed, only for this
+        // custodian's own venues and equipment (old links: approved = confirmed).
+        $filter = $filter === 'approved' ? 'confirmed' : $filter;
+        if (in_array($filter, ['pending', 'rescheduling', 'revision', 'confirmed'], true)) {
+            $queueIds = \App\Support\ReservationQueues::for($user)[$filter];
+            $requests = $requests->filter(fn ($r) => in_array($r->id, $queueIds, true));
+        } elseif ($filter !== 'all') {
+            $requests = $requests->filter(fn ($r) => ($custodianType === 'equipment' ? $r->custodian_status : $r->{$custodianType . '_status'}) === $filter);
         }
 
         if ($sort === 'oldest') {

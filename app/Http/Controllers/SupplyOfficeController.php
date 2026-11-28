@@ -481,8 +481,9 @@ class SupplyOfficeController extends Controller
     {
         $this->ensureAdminAccess();
 
+        // FIX-02: requests waiting for the Supply Office availability check.
         $query = $this->buildRequestListQuery($request)
-            ->where('status', 'pending');
+            ->whereIn('id', \App\Support\ReservationQueues::for(Auth::user())['pending']);
 
         return view('supply-office.pending-requests', [
             'requests' => $query->paginate(15)->appends($request->query()),
@@ -500,15 +501,7 @@ class SupplyOfficeController extends Controller
         abort_unless(Auth::user()?->isFinalApprover(), 403);
 
         $query = $this->buildRequestListQuery($request)
-            ->where('status', 'pending')
-            ->where(function (Builder $query): void {
-                $query->where('venue_status', 'approved')
-                    ->where('equipment_status', 'approved');
-            })
-            ->where(function (Builder $query): void {
-                $query->whereNull('supply_office_review_status')
-                    ->orWhere('supply_office_review_status', 'confirmed');
-            });
+            ->whereIn('id', \App\Support\ReservationQueues::for(Auth::user())['final_approval']);
 
         return view('supply-office.final-approval', [
             'requests' => $query->paginate(15)->appends($request->query()),
@@ -561,14 +554,37 @@ class SupplyOfficeController extends Controller
     {
         $this->ensureAdminAccess();
 
+        return $this->queueList($request, 'rescheduling', 'supply-office.requests.needs-reschedule',
+            'Requests that need a new date or time because of a scheduling conflict or a suggested schedule awaiting answers.');
+    }
+
+    /** FIX-02: requests returned to the requestor for corrections or missing information. */
+    public function revisionRequests(Request $request)
+    {
+        $this->ensureAdminAccess();
+
+        return $this->queueList($request, 'revision', 'supply-office.requests.revision',
+            'Requests returned to the requestor for corrections, missing information or other required changes.');
+    }
+
+    /** FIX-02: requests whose Supply Office availability confirmation is done (not final approval). */
+    public function confirmedRequests(Request $request)
+    {
+        $this->ensureAdminAccess();
+
+        return $this->queueList($request, 'confirmed', 'supply-office.requests.confirmed',
+            'Requests whose Supply Office availability verification is confirmed. Final approval is decided by the PIT Supply Office Admin.');
+    }
+
+    private function queueList(Request $request, string $queue, string $routeName, string $description)
+    {
         $query = $this->buildRequestListQuery($request)
-            ->where(function (Builder $query): void {
-                $query->where('status', 'needs_reschedule')
-                    ->orWhere('venue_status', 'needs_reschedule')
-                    ->orWhere('equipment_status', 'needs_reschedule');
-            });
+            ->whereIn('id', \App\Support\ReservationQueues::for(Auth::user())[$queue]);
 
         return view('supply-office.needs-reschedule', [
+            'pageTitle' => \App\Support\ReservationQueues::LABELS[$queue],
+            'pageDescription' => $description,
+            'listRoute' => $routeName,
             'requests' => $query->paginate(15)->appends($request->query()),
             'searchQuery' => trim((string) $request->get('search', '')),
             'departmentFilter' => trim((string) $request->get('department', '')),

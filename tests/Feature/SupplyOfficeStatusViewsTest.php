@@ -166,6 +166,8 @@ class SupplyOfficeStatusViewsTest extends TestCase
             'start_time' => '08:00',
         ]);
 
+        // FIX-02: Pending Requests = waiting for the Supply Office availability check.
+        FacilityRequest::query()->update(['venue_status' => 'approved', 'supply_office_review_status' => 'pending']);
         $response = $this->actingAs($this->admin)->get(route('supply-office.requests.pending'));
 
         $response->assertOk();
@@ -181,10 +183,12 @@ class SupplyOfficeStatusViewsTest extends TestCase
     public function test_pending_requests_shows_only_pending_status()
     {
         // Create requests with different statuses
+        // FIX-02: Pending Requests = waiting for the Supply Office availability check.
         $pendingRequest = FacilityRequest::factory()->create([
             'requested_by_id' => $this->requestor->id,
             'status' => 'pending',
-            'venue_status' => 'pending',
+            'venue_status' => 'approved',
+            'supply_office_review_status' => 'pending',
             'equipment_status' => 'pending',
         ]);
 
@@ -214,6 +218,8 @@ class SupplyOfficeStatusViewsTest extends TestCase
             'status' => 'pending',
             'control_number' => 'TEST-2026-001',
             'name_of_activity' => 'Test Activity',
+            'venue_status' => 'approved', // FIX-02: waiting for the Supply Office
+            'supply_office_review_status' => 'pending',
         ]);
 
         $this->actingAs($this->admin);

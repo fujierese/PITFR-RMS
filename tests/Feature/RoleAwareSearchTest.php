@@ -127,6 +127,8 @@ class RoleAwareSearchTest extends TestCase
             $this->makeRequest($this->bob, sprintf('FER-2026-5%02d', $i), 'Seminar ' . $i, 'Covered Court');
         }
         $target = $this->makeRequest($this->alice, 'FER-2026-599', 'Robotics Seminar', 'Gymnasium', ['Projector' => 1]);
+        // FIX-02: Pending Requests = waiting for the Supply Office availability check.
+        \App\Models\FacilityRequest::query()->update(['venue_status' => 'approved', 'supply_office_review_status' => 'pending']);
 
         // Found although it would be on a later page without the search.
         $this->actingAs($admin)->get(route('supply-office.requests.pending', ['search' => 'robotics santos']))
@@ -134,11 +136,11 @@ class RoleAwareSearchTest extends TestCase
             ->assertSee('FER-2026-599')
             ->assertDontSee('FER-2026-501');
         // Search plus filters work together.
-        $this->actingAs($admin)->get(route('supply-office.requests.pending', ['search' => 'seminar', 'venue' => 'Gymnasium', 'equipment' => 'projector', 'review' => 'venue_pending']))
+        $this->actingAs($admin)->get(route('supply-office.requests.pending', ['search' => 'seminar', 'venue' => 'Gymnasium', 'equipment' => 'projector', 'review' => 'supply_pending']))
             ->assertOk()
             ->assertSee('FER-2026-599')
             ->assertDontSee('FER-2026-502');
-        $this->actingAs($admin)->get(route('supply-office.requests.pending', ['search' => 'seminar', 'review' => 'venue_approved']))
+        $this->actingAs($admin)->get(route('supply-office.requests.pending', ['search' => 'seminar', 'review' => 'supply_confirmed']))
             ->assertOk()
             ->assertDontSee('FER-2026-599');
         $this->assertNotNull($target);

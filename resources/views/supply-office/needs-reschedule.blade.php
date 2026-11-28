@@ -1,14 +1,14 @@
 @extends('layouts.app')
-@section('title', 'Needs Revision')
+@section('title', $pageTitle ?? 'For Rescheduling')
 
 @section('content')
 <div class="space-y-6">
-    <x-page-header eyebrow="Requests" title="Needs Revision" description="Requests that require the requester to update their reservation details." accent="amber">
+    <x-page-header eyebrow="Reservation Management" :title="$pageTitle ?? 'For Rescheduling'" :description="$pageDescription ?? 'Requests that need a new date or time.'" accent="amber">
         <x-slot:actions><a href="{{ route('supply-office.index') }}" class="inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100">Back to Dashboard</a></x-slot:actions>
     </x-page-header>
 
     <div class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/50">
-        @include('supply-office.partials.request-filters', ['action' => route('supply-office.requests.needs-reschedule')])
+        @include('supply-office.partials.request-filters', ['action' => route($listRoute ?? 'supply-office.requests.needs-reschedule')])
 
         <div class="overflow-x-auto">
             <table class="min-w-[1050px] w-full text-left text-sm text-slate-600">
