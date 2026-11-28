@@ -61,7 +61,7 @@ class ActivityProposalController extends Controller
     }
 
     /** Open a stored version (anyone allowed to view the request). */
-    public function file(int $id, int $version)
+    public function file(Request $request, int $id, int $version)
     {
         $facilityRequest = FacilityRequest::findOrFail($id);
         $this->authorize('view', $facilityRequest);
@@ -78,11 +78,16 @@ class ActivityProposalController extends Controller
         };
         $download = 'v' . $record->version_number . '-' . ($record->original_name ? basename($record->original_name) : $name);
 
-        return Storage::disk('local')->response($path, $download, [
+        $headers = [
             'Content-Type' => $mime,
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
-        ]);
+        ];
+
+        // FIX-03: Preview opens inline; Download saves the file.
+        return $request->boolean('download')
+            ? Storage::disk('local')->download($path, $download, $headers)
+            : Storage::disk('local')->response($path, $download, $headers);
     }
 
     public function review(Request $request, int $id)

@@ -286,4 +286,45 @@ class ActivityProposalManagementTest extends TestCase
             ->assertSee(route('request.activity-proposal.file', [$request->id, $version->id]), false)
             ->assertSee('Download v1');
     }
+
+    public function test_one_consolidated_section_per_role(): void
+    {
+        // FIX-03: one Activity Proposal section; no duplicate in Document Attachment.
+        $request = $this->submitted('draft');
+        $latest = ActivityProposalVersion::where('facility_request_id', $request->id)->sole();
+        $fileUrl = route('request.activity-proposal.file', ['id' => $request->id, 'version' => $latest->id]);
+
+        $requestor = $this->actingAs($this->student)->get(route('request.show', $request))->assertOk()->getContent();
+        $this->assertStringContainsString('data-proposal-latest', $requestor);
+        $this->assertStringContainsString('Draft / Preliminary Copy', $requestor);
+        $this->assertStringContainsString('proposal.pdf', $requestor);
+        $this->assertStringContainsString($fileUrl . '?download=1', $requestor);
+        $this->assertStringContainsString('The latest version is a draft. Only a Final Copy can be verified.', $requestor);
+        $this->assertStringContainsString('Please submit your Final Copy on or before the assigned deadline.', $requestor);
+        $this->assertStringContainsString('until 11:59 PM', $requestor);
+        $this->assertStringContainsString('name="proposal_file"', $requestor);
+        $this->assertStringNotContainsString(route('request.activity-proposal.deadline', $request->id), $requestor);
+        $this->assertStringNotContainsString(route('request.proposal.download', ['id' => $request->id, 'document' => 'proposal']), $requestor);
+
+        $supply = $this->actingAs($this->admin)->get(route('request.show', $request))->assertOk()->getContent();
+        $this->assertStringContainsString(route('request.activity-proposal.deadline', $request->id), $supply);
+        $this->assertStringContainsString('data-proposal-latest', $supply);
+        $this->assertStringNotContainsString('name="proposal_file"', $supply);
+
+        $venueKeeper = User::factory()->create(['role' => 'custodian-venue']);
+        \App\Models\Venue::updateOrCreate(['name' => 'Conference Hall & Interaction Center (CHIC)'], ['custodian_id' => $venueKeeper->id, 'capacity' => 200, 'is_active' => true]);
+        $custodian = $this->actingAs($venueKeeper)->get(route('request.show', $request))->assertOk()->getContent();
+        $this->assertStringContainsString('data-proposal-latest', $custodian);
+        $this->assertStringNotContainsString('name="proposal_file"', $custodian);
+        $this->assertStringNotContainsString(route('request.activity-proposal.deadline', $request->id), $custodian);
+
+        // Download saves the file; Preview opens it inline.
+        $this->actingAs($this->student)->get($fileUrl . '?download=1')->assertOk()->assertHeader('content-disposition');
+        $this->assertStringStartsWith('attachment', $this->actingAs($this->student)->get($fileUrl . '?download=1')->headers->get('content-disposition'));
+        $this->assertStringStartsWith('inline', (string) $this->actingAs($this->student)->get($fileUrl)->headers->get('content-disposition'));
+
+        // A deadline change shows up for the requestor right away.
+        $this->actingAs($this->admin)->post(route('request.activity-proposal.deadline', $request->id), ['deadline' => '2026-12-03', 'reason' => 'More time.']);
+        $this->actingAs($this->student)->get(route('request.show', $request))->assertSee('Thursday, Dec 3, 2026');
+    }
 }

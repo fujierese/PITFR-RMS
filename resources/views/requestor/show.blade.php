@@ -263,7 +263,8 @@
     $proposalFilename = $request->activity_proposal_file ?: $request->proposal_file;
     $isOutsiderRequest = $request->requester?->isOutsider() ?? false;
     $requestDocuments = [];
-    if ($proposalFilename) {
+    // FIX-03: the Activity Proposal is shown once, in its own section (not here).
+    if ($proposalFilename && ! (\App\Services\ActivityProposals::enabled() && $request->activity_proposal_file)) {
         $requestDocuments[] = [
             'type' => 'proposal',
             'label' => 'Activity Proposal',

@@ -26,6 +26,11 @@
     $suggestedDeadline = $proposalService->suggestedDeadline($request);
     $field = 'mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
     $followUps = $request->histories()->whereIn('action', ['proposal_followup', 'proposal_overdue'])->latest('occurred_at')->get();
+    // FIX-03: the deadline is the end of the assigned day (that is when it becomes overdue).
+    $deadlineAt = $request->proposal_deadline ? \Carbon\Carbon::parse($request->proposal_deadline->toDateString(), config('app.timezone'))->endOfDay() : null;
+    $previousVersions = $latest ? $proposalVersions->where('id', '!=', $latest->id)->values() : $proposalVersions;
+    $latestUrl = $latest ? route('request.activity-proposal.file', ['id' => $request->id, 'version' => $latest->id]) : null;
+    $latestIsPdf = $latest && strtolower(pathinfo((string) $latest->file_name, PATHINFO_EXTENSION)) === 'pdf';
 @endphp
 <section id="activity-proposal" style="margin-bottom: 24px !important;" class="scroll-mt-24 rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="activity-proposal-title">
     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -39,20 +44,43 @@
         </div>
     </div>
 
-    <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-        <div class="rounded-2xl bg-slate-50 p-3">
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Submission deadline</dt>
-            <dd class="mt-1 font-semibold text-slate-900">{{ $request->proposal_deadline ? $request->proposal_deadline->format('M j, Y') : 'Not set yet' }}</dd>
-        </div>
-        <div class="rounded-2xl bg-slate-50 p-3">
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Latest version</dt>
-            <dd class="mt-1 font-semibold text-slate-900">{{ $latest ? 'Version ' . $latest->version_number . ' · ' . $latest->typeLabel() : 'None' }}</dd>
-        </div>
-        <div class="rounded-2xl bg-slate-50 p-3">
-            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Last submitted</dt>
-            <dd class="mt-1 font-semibold text-slate-900">{{ $latest?->submitted_at ? $latest->submitted_at->format('M j, Y g:i A') : '—' }}</dd>
-        </div>
-    </dl>
+    {{-- FIX-03: submission deadline (always visible here, not only in notifications). --}}
+    <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-proposal-deadline>
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Submission deadline</p>
+        @if($deadlineAt)
+            <p class="mt-1 text-base font-semibold text-slate-900">{{ $deadlineAt->format('l, M j, Y') }} · until {{ $deadlineAt->format('g:i A') }}</p>
+            @if($isOwner && ! in_array($docStatus, ['for_verification', 'verified'], true))
+                <p class="mt-1 text-sm text-slate-600">Please submit your Final Copy on or before the assigned deadline.</p>
+            @endif
+        @else
+            <p class="mt-1 text-base font-semibold text-slate-900">Not set yet</p>
+            <p class="mt-1 text-sm text-slate-600">No Deadline Assigned. The Supply Office has not assigned a submission deadline yet.</p>
+        @endif
+    </div>
+
+    {{-- FIX-03: the latest submission, with Preview and Download (shown once on the page). --}}
+    <div class="mt-4 rounded-2xl border border-slate-200 p-4" data-proposal-latest>
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Latest submission</p>
+        @if($latest)
+            <div class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                    <div><dt class="inline text-slate-500">Version:</dt> <dd class="inline font-semibold text-slate-900">{{ $latest->version_number }} · {{ $latest->typeLabel() }}</dd></div>
+                    <div><dt class="inline text-slate-500">Submitted:</dt> <dd class="inline text-slate-900">{{ $latest->submitted_at?->format('M j, Y g:i A') ?? '—' }}</dd></div>
+                    <div><dt class="inline text-slate-500">Uploaded by:</dt> <dd class="inline text-slate-900">{{ $latest->uploadedBy?->name ?? 'Requestor' }}</dd></div>
+                    <div class="break-all"><dt class="inline text-slate-500">File:</dt> <dd class="inline text-slate-900">{{ $latest->original_name ?: $latest->file_name }}</dd></div>
+                </dl>
+                <div class="flex shrink-0 flex-wrap gap-2">
+                    <button type="button" data-proposal-url="{{ $latestUrl }}" data-proposal-pdf="{{ $latestIsPdf ? 'true' : 'false' }}" onclick="openProposalPreview(this)" class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">Preview</button>
+                    <a href="{{ $latestUrl }}?download=1" class="rounded-xl bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700">Download</a>
+                </div>
+            </div>
+            @if(! $latest->isFinal())
+                <p class="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600" data-proposal-draft-notice>The latest version is a draft. Only a Final Copy can be verified.</p>
+            @endif
+        @else
+            <p class="mt-1 text-sm text-slate-600">No activity proposal has been submitted yet.</p>
+        @endif
+    </div>
 
     @if($latest && $latest->remarks && in_array($latest->review_status, ['requires_correction', 'verified'], true))
         <div class="mt-3 rounded-2xl border {{ $latest->review_status === 'requires_correction' ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-emerald-200 bg-emerald-50 text-emerald-950' }} p-3 text-sm">
@@ -106,8 +134,6 @@
                         <button type="submit" name="result" value="requires_correction" class="rounded-xl border border-amber-300 bg-white px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-50">Requires Correction</button>
                     </div>
                 </form>
-            @elseif($latest && ! $latest->isFinal())
-                <p class="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">The latest version is a draft. Only a Final Copy can be verified.</p>
             @endif
             @if($docStatus !== 'verified')
                 <form method="POST" action="{{ route('request.activity-proposal.deadline', $request->id) }}" class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
@@ -139,11 +165,11 @@
         </div>
     @endif
 
-    @if($proposalVersions->isNotEmpty())
-        <div class="mt-5">
-            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Submission history</h3>
+    @if($previousVersions->isNotEmpty())
+        <div class="mt-5" data-proposal-previous>
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Previous submissions</h3>
             <ol class="mt-2 divide-y divide-slate-100 rounded-2xl border border-slate-200">
-                @foreach($proposalVersions as $version)
+                @foreach($previousVersions as $version)
                     <li class="flex flex-col gap-1 p-3 text-sm sm:flex-row sm:items-center sm:justify-between" data-proposal-version="{{ $version->version_number }}">
                         <div>
                             <p class="font-semibold text-slate-900">Version {{ $version->version_number }} · {{ $version->typeLabel() }} <span class="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{{ $version->reviewLabel() }}</span></p>
