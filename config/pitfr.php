@@ -3,6 +3,13 @@
 return [
     'final_approver_username' => env('PITFR_FINAL_APPROVER_USERNAME', 'asala@gmail.com'),
     // D4: email domains that verify a student, faculty or staff account automatically.
+    // FIX-06: one definition of a whole-day reservation's hours (8:00 AM - 5:00 PM).
+    'whole_day_start' => '08:00',
+    'whole_day_end' => '17:00',
+
+    // FIX-05: an identical notification to the same recipient within this many seconds is skipped (0 = off).
+    'notification_dedupe_seconds' => (int) env('PITFR_NOTIFICATION_DEDUPE_SECONDS', 120),
+
     'institutional_email_domains' => env('PITFR_INSTITUTIONAL_EMAIL_DOMAINS', 'pit.edu.ph'),
     // APR-14: review service levels for pending requests (hours a stage may wait).
     'review_sla' => [

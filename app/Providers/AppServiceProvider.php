@@ -45,6 +45,14 @@ class AppServiceProvider extends ServiceProvider
             }
         });
 
+        // FIX-05: the same notification is delivered once per recipient and channel.
+        Event::listen(\Illuminate\Notifications\Events\NotificationSending::class, function ($event) {
+            return \App\Support\NotificationDeduplicator::isDuplicate($event->notifiable, $event->notification, $event->channel) ? false : null;
+        });
+        Event::listen(\Illuminate\Notifications\Events\NotificationSent::class, function ($event): void {
+            \App\Support\NotificationDeduplicator::markSent($event->notifiable, $event->notification, $event->channel);
+        });
+
         // NTF-02: track email delivery so the Supply Office can see whether mail is flowing.
         Event::listen(\Illuminate\Notifications\Events\NotificationSent::class, function ($event): void {
             if ($event->channel !== 'mail') {
