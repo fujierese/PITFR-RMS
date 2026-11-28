@@ -113,20 +113,21 @@
                                             <label class="block text-sm font-medium text-slate-700">Email address
                                                 <input type="email" name="username" value="{{ old('username', $user->username) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm" autocomplete="email" required>
                                             </label>
-                                            <label class="block text-sm font-medium text-slate-700">System role
+                                            <label class="block text-sm font-medium text-slate-700">Account Role
                                                 @if(in_array($user->role, ['facility_admin', 'admin', 'supply_office'], true))
                                                     <input type="hidden" name="role" value="{{ $user->role }}">
                                                     <div class="mt-1.5 rounded-xl border border-slate-300 bg-slate-100 px-3 py-2.5 text-sm text-slate-700">
                                                         Protected administrator account
                                                     </div>
-                                                    <span class="mt-1 block text-xs font-normal text-slate-500">The system role and access for this account cannot be changed here.</span>
+                                                    <span class="mt-1 block text-xs font-normal text-slate-500">The account role and access for this account cannot be changed here.</span>
                                                 @else
                                                     <select name="role" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm" required>
                                                         @foreach([
                                                             'requestor' => 'Requestor',
                                                             'custodian-venue' => 'Venue Custodian',
                                                             'custodian-equipment' => 'Equipment Custodian',
-                                                            'supply_office' => 'Supply Office Staff',
+                                                            'supply_office' => 'Supply Office Personnel',
+                                                            'igp' => 'IGP Personnel',
                                                         ] as $value => $label)
                                                             <option value="{{ $value }}" @selected(old('role', $user->role) === $value)>{{ $label }}</option>
                                                         @endforeach
@@ -206,7 +207,7 @@
                                             <label data-edit-field="faculty" class="hidden block text-sm font-medium text-slate-700">Faculty ID
                                                 <input type="text" name="faculty_id" value="{{ old('faculty_id', $user->faculty_id) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                                             </label>
-                                            <label data-edit-field="staff-id" class="hidden block text-sm font-medium text-slate-700">Staff ID <span class="font-normal text-slate-400">(optional)</span>
+                                            <label data-edit-field="staff-id" class="hidden block text-sm font-medium text-slate-700">Employee ID <span class="font-normal text-slate-400">(if applicable)</span>
                                                 <input type="text" name="staff_id" value="{{ old('staff_id', $user->staff_id) }}" maxlength="50" class="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
                                             </label>
                                             <label data-edit-field="faculty-adviser" class="hidden block text-sm font-medium text-slate-700">Advises a student organization
@@ -218,6 +219,29 @@
                                         </div>
                                     </section>
 
+                                    @if(\App\Models\User::verificationEnabled() && $user->role === 'requestor')
+                                        {{-- FIX-07: verification results (read-only). Documents are opened only from Account Verification. --}}
+                                        <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5" data-edit-verification>
+                                            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                                <h3 class="text-sm font-semibold text-slate-900">Identity and affiliation verification</h3>
+                                                <a href="{{ route('supply-office.verifications') }}" class="text-xs font-semibold text-emerald-700 hover:underline">Open Account Verification</a>
+                                            </div>
+                                            <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                                                <div><dt class="inline text-slate-500">Identity:</dt> <dd class="inline font-medium text-slate-900">{{ $user->verificationStatusLabel() }}</dd></div>
+                                                <div><dt class="inline text-slate-500">Requested category:</dt> <dd class="inline text-slate-900">{{ ucfirst($user->claimed_requestor_type ?? $user->requestor_type ?? '—') }}</dd></div>
+                                                <div><dt class="inline text-slate-500">ID:</dt> <dd class="inline text-slate-900">{{ $user->verificationIdTypeLabel() ?? '—' }}</dd></div>
+                                                <div><dt class="inline text-slate-500">Affiliation document:</dt> <dd class="inline text-slate-900">{{ $user->verificationAffiliationTypeLabel() ?? '—' }}</dd></div>
+                                                @if($user->verification_document_period)
+                                                    <div><dt class="inline text-slate-500">{{ ($user->claimed_requestor_type ?? '') === 'student' ? 'COR academic year and semester:' : 'Document date:' }}</dt> <dd class="inline text-slate-900">{{ $user->verification_document_period }}</dd></div>
+                                                @endif
+                                                @if(\App\Support\OrganizationAffiliation::enabled() && $user->org_affiliation_status)
+                                                    <div class="sm:col-span-2 mt-2 border-t border-slate-200 pt-2"><dt class="inline text-slate-500">Organization position:</dt> <dd class="inline font-medium text-slate-900">{{ \App\Support\OrganizationAffiliation::STATUS_LABELS[$user->org_affiliation_status] ?? $user->org_affiliation_status }}</dd></div>
+                                                    <div><dt class="inline text-slate-500">Organization:</dt> <dd class="inline text-slate-900">{{ \App\Support\OrganizationAffiliation::organizationName($user) ?? '—' }} · {{ $user->position ?? '—' }}</dd></div>
+                                                    <div><dt class="inline text-slate-500">Proof:</dt> <dd class="inline text-slate-900">{{ \App\Support\OrganizationAffiliation::DOCUMENT_TYPES[$user->org_affiliation_document_type] ?? '—' }}{{ $user->org_affiliation_academic_year ? ' · AY ' . $user->org_affiliation_academic_year : '' }}</dd></div>
+                                                @endif
+                                            </dl>
+                                        </section>
+                                    @endif
                                     <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
                                         <div class="mb-4">
                                             <h3 class="text-sm font-semibold text-slate-900">Password and sign-in access</h3>

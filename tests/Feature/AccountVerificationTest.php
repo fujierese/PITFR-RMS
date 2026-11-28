@@ -51,6 +51,7 @@ class AccountVerificationTest extends TestCase
     {
         return array_merge([
             'requestor_type' => 'student',
+            'school_id_number' => '23-0098-635',
             'verification_id_type' => 'pit_student_id',
             'verification_id' => $this->idImage('pit-id.png'),
             'verification_affiliation_type' => 'cor',
@@ -64,6 +65,7 @@ class AccountVerificationTest extends TestCase
     {
         return array_merge([
             'requestor_type' => 'faculty',
+            'faculty_id' => 'FAC-' . uniqid(),
             'verification_id_type' => 'pit_faculty_id',
             'verification_id' => $this->idImage('faculty-id.png'),
             'verification_affiliation_type' => 'coe',

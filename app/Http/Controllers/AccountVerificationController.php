@@ -26,6 +26,8 @@ class AccountVerificationController extends Controller
         'user_verified' => 'Approved',
         'user_verification_documents_requested' => 'Additional documents requested',
         'user_verification_rejected' => 'Rejected',
+        'org_affiliation_verified' => 'Organization position verified',
+        'org_affiliation_rejected' => 'Organization position not verified',
     ];
 
     public function index()
@@ -50,7 +52,11 @@ class AccountVerificationController extends Controller
             ->limit(30)
             ->get();
 
-        return view('supply-office.verifications', compact('pending', 'awaitingRequestor', 'history'));
+        $organizationPending = \App\Support\OrganizationAffiliation::enabled()
+            ? User::query()->where('org_affiliation_status', 'pending')->orderBy('updated_at')->get()
+            : collect();
+
+        return view('supply-office.verifications', compact('pending', 'awaitingRequestor', 'history', 'organizationPending'));
     }
 
     /** Streams the private ID to the Supply Office; every view is logged. */
@@ -135,6 +141,23 @@ class AccountVerificationController extends Controller
             }
             $locked->save();
 
+            // FIX-07: a verified faculty adviser is linked to the organization they advise.
+            // A student's organization POSITION is verified separately (decideOrganization);
+            // without that, a chosen organization only records plain membership.
+            if ($data['decision'] === 'approve' && \App\Support\OrganizationAffiliation::enabled() && $locked->claimed_student_organization_id) {
+                if ($type === 'faculty' && $locked->claimed_faculty_adviser) {
+                    \App\Models\StudentOrganizationMember::updateOrCreate(
+                        ['user_id' => $locked->id, 'student_organization_id' => $locked->claimed_student_organization_id],
+                        ['membership_role' => 'Adviser', 'can_submit_requests' => false, 'is_active' => true],
+                    );
+                } elseif ($type === 'student' && $locked->org_affiliation_status === null) {
+                    \App\Models\StudentOrganizationMember::firstOrCreate(
+                        ['user_id' => $locked->id, 'student_organization_id' => $locked->claimed_student_organization_id],
+                        ['membership_role' => 'Member', 'can_submit_requests' => false, 'is_active' => true],
+                    );
+                }
+            }
+
             $documents = trim(($locked->verificationIdTypeLabel() ?? 'ID')
                 . ($locked->verificationAffiliationTypeLabel() ? ' + ' . $locked->verificationAffiliationTypeLabel() : '')
                 . ($locked->verification_document_period ? ' (' . $locked->verification_document_period . ')' : ''));
@@ -171,6 +194,31 @@ class AccountVerificationController extends Controller
             'request_documents' => "Additional documents were requested from {$user->name}. The account stays pending.",
             default => "{$user->name}'s application was rejected.",
         });
+    }
+
+    /** FIX-07: the officer-position proof, streamed privately to the Supply Office (logged). */
+    public function organizationFile(User $user)
+    {
+        abort_unless(\App\Support\OrganizationAffiliation::enabled(), 404);
+
+        return $this->stream($user, 'org_affiliation_file', 'org_affiliation_document_viewed', 'Viewed the student organization position document.');
+    }
+
+    /** FIX-07: decide a student's organization position, separately from identity. */
+    public function decideOrganization(Request $request, User $user)
+    {
+        abort_unless(\App\Support\OrganizationAffiliation::enabled(), 404);
+        $data = $request->validate([
+            'decision' => ['required', 'in:verify,reject'],
+            'reason' => ['required_if:decision,reject', 'nullable', 'string', 'max:500'],
+        ], [
+            'reason.required_if' => 'Give the reason so the student knows what to fix.',
+        ]);
+        \App\Support\OrganizationAffiliation::decide($user, Auth::user(), $data['decision'] === 'verify', $data['reason'] ?? null);
+
+        return back()->with('success', $data['decision'] === 'verify'
+            ? "{$user->name}'s organization position is verified."
+            : "{$user->name}'s organization position was not verified.");
     }
 
     /** PIT members need the matching ID and a current COR / proof of affiliation; a PIT ID alone is not enough. */

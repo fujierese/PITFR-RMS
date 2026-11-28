@@ -175,6 +175,8 @@
                     </div>
 
                     @if($verificationEnabled ?? false)
+                        @include('auth.partials.member-details')
+
                         {{-- Identity and Affiliation Verification --}}
                         <div id="verification_section" class="reg-section">
                             <p class="reg-section-title">Identity and Affiliation Verification</p>

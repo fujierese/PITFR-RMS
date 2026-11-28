@@ -533,6 +533,7 @@ class AdminController extends Controller
             'department_id' => ['nullable', 'exists:departments,id'],
             'school_id_number' => ['nullable', 'string', 'max:255'],
             'faculty_id' => ['nullable', 'string', 'max:50', 'unique:users,faculty_id,' . $user->id],
+            'staff_id' => ['nullable', 'string', 'max:50'],
             'faculty_adviser' => ['nullable', 'in:yes,no'],
             'position' => ['nullable', 'string', 'max:100'],
             'password' => ['nullable', 'string', PasswordRule::defaults(), 'confirmed'],
@@ -658,6 +659,10 @@ class AdminController extends Controller
                 'contact_number' => $validated['contact_number'] ?? null,
             ]);
             $user->additional_roles = $newAdditionalRoles;
+            // FIX-07: Employee ID for staff (cleared for other categories).
+            if (\App\Support\OrganizationAffiliation::enabled()) {
+                $user->staff_id = $newRequestorType === 'staff' ? (trim((string) ($validated['staff_id'] ?? '')) ?: null) : null;
+            }
             if ($passwordChanged) {
                 $user->password = Hash::make($validated['password']);
             }
@@ -682,6 +687,14 @@ class AdminController extends Controller
                     ['membership_role' => 'Adviser', 'can_submit_requests' => false, 'is_active' => true],
                 );
             }
+            // FIX-07: an advising assignment is not kept after "No", another organization,
+            // or a change away from Faculty.
+            StudentOrganizationMember::query()
+                ->where('user_id', $user->id)
+                ->where('membership_role', 'Adviser')
+                ->where('is_active', true)
+                ->when($user->isFaculty() && $facultyAdviser && $selectedOrganizationId > 0, fn ($query) => $query->where('student_organization_id', '!=', $selectedOrganizationId))
+                ->update(['is_active' => false]);
 
             $this->recordUserAudit($currentUser, $user, 'user_updated', 'Updated user account details.', $oldValues, [
                 'name' => $user->name,

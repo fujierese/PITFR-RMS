@@ -165,8 +165,8 @@ class RegistrationFormTest extends TestCase
         $this->assertDatabaseHas('users', [
             'username' => $username,
             'role' => 'requestor',
-            'requestor_type' => 'outsider',
-            'school_id_number' => null,
+            'requestor_type' => 'outsider', // the category applies only after verification
+            'school_id_number' => '23-0098-635', // FIX-07: the Student ID is kept for Edit User Account
             'email_verified_at' => null,
             'is_active' => true,
         ]);

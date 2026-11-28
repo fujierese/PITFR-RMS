@@ -92,6 +92,8 @@ class AuthController extends Controller
                 ->merge(\App\Models\StudentOrganization::query()->where('is_active', true)->orderBy('name')->pluck('name'))
                 ->filter()->unique()->values(),
             'idTypes' => User::VERIFICATION_ID_TYPES,
+            // FIX-07: organizations offered for student officers and faculty advisers.
+            'studentOrganizations' => \App\Models\StudentOrganization::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ]);
     }
 
@@ -359,6 +361,50 @@ class AuthController extends Controller
             $request->validate(AccountVerificationDocuments::rules($claimedType), AccountVerificationDocuments::messages());
         }
 
+        // FIX-07: the same category-specific details as Edit User Account.
+        $memberDetails = [];
+        $orgClaim = false;
+        if ($verificationEnabled && AccountVerificationDocuments::isMember($claimedType)) {
+            $details = $request->validate([
+                'school_id_number' => [Rule::requiredIf($claimedType === 'student'), 'nullable', 'string', 'max:50'],
+                'faculty_id' => [Rule::requiredIf($claimedType === 'faculty'), 'nullable', 'string', 'max:50', Rule::unique('users', 'faculty_id')],
+                'staff_id' => ['nullable', 'string', 'max:50'],
+                'position' => ['nullable', 'string', 'max:100'],
+                'student_organization_id' => ['nullable', 'integer', Rule::exists('student_organizations', 'id')],
+                'faculty_adviser' => ['nullable', 'in:yes,no'],
+                'adviser_organization_id' => [
+                    Rule::requiredIf(fn (): bool => $claimedType === 'faculty' && $request->input('faculty_adviser') === 'yes'),
+                    'nullable', 'integer', Rule::exists('student_organizations', 'id'),
+                ],
+            ], [
+                'school_id_number.required' => 'Enter your Student ID.',
+                'faculty_id.required' => 'Enter your Faculty ID.',
+                'faculty_id.unique' => 'This Faculty ID is already registered.',
+                'adviser_organization_id.required' => 'Choose the student organization you advise.',
+            ]);
+            $orgFields = \App\Support\OrganizationAffiliation::enabled();
+            $orgClaim = $orgFields && $claimedType === 'student'
+                && \App\Support\OrganizationAffiliation::claimsPosition($details['student_organization_id'] ?? null, $details['position'] ?? null);
+            if ($orgClaim) {
+                $request->validate(\App\Support\OrganizationAffiliation::rules(), \App\Support\OrganizationAffiliation::messages());
+            }
+            $memberDetails = [
+                'school_id_number' => $claimedType === 'student' ? trim((string) ($details['school_id_number'] ?? '')) ?: null : null,
+                'faculty_id' => $claimedType === 'faculty' ? trim((string) ($details['faculty_id'] ?? '')) ?: null : null,
+                'position' => trim((string) ($details['position'] ?? '')) ?: null,
+            ];
+            if ($orgFields) {
+                $adviser = $claimedType === 'faculty' && ($details['faculty_adviser'] ?? 'no') === 'yes';
+                $memberDetails += [
+                    'staff_id' => $claimedType === 'staff' ? trim((string) ($details['staff_id'] ?? '')) ?: null : null,
+                    'claimed_faculty_adviser' => $adviser,
+                    'claimed_student_organization_id' => $claimedType === 'student'
+                        ? ($details['student_organization_id'] ?? null)
+                        : ($adviser ? ($details['adviser_organization_id'] ?? null) : null),
+                ];
+            }
+        }
+
         $fullName = User::formatFullName(
             $data['surname'],
             $data['first_name'],
@@ -389,9 +435,15 @@ class AuthController extends Controller
 
         // Private disk only; deleted once the Supply Office reviews them.
         $documents = $verificationEnabled ? AccountVerificationDocuments::storeFor($request, $claimedType) : ['columns' => [], 'files' => []];
+        if ($orgClaim) {
+            // FIX-07: the officer proof is reviewed separately from identity.
+            $orgColumns = \App\Support\OrganizationAffiliation::storeClaim($request);
+            $documents['files'][] = $orgColumns['org_affiliation_file'];
+            $memberDetails += $orgColumns;
+        }
 
         try {
-        $user = DB::transaction(function () use ($data, $fullName, $org, $departmentName, $googleProfile, $isGoogleRegistration, $verificationEnabled, $claimedType, $documents, $privacyConsentEnabled): User {
+        $user = DB::transaction(function () use ($data, $fullName, $org, $departmentName, $googleProfile, $isGoogleRegistration, $verificationEnabled, $claimedType, $documents, $privacyConsentEnabled, $memberDetails): User {
             $user = User::create([
                 'username' => strtolower(trim($data['username'])),
                 'password' => Hash::make($data['password'] ?? bin2hex(random_bytes(24))),
@@ -418,7 +470,7 @@ class AuthController extends Controller
 
             if ($verificationEnabled) {
                 // Outsider rules apply until the Supply Office approves the account.
-                $user->forceFill($documents['columns'] + [
+                $user->forceFill($documents['columns'] + $memberDetails + [
                     'position' => null,
                     'requestor_type' => 'outsider',
                     'verified_at' => null,

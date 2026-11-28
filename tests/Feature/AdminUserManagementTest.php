@@ -131,7 +131,7 @@ class AdminUserManagementTest extends TestCase
             ->get(route('admin.users', ['edit_user' => $facilityAdmin->id]))
             ->assertOk()
             ->assertSee('Protected administrator account')
-            ->assertSee('The system role and access for this account cannot be changed here.')
+            ->assertSee('The account role and access for this account cannot be changed here.') // FIX-07 label
             ->assertSee('name="role" value="facility_admin"', false)
             ->assertDontSee('Facility administrator (existing account)');
 
