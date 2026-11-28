@@ -100,7 +100,9 @@ class CalendarController extends Controller
                 $canonicalSchedule = $req->getCanonicalCalendarSchedule($eventVenueName);
                 $startDateTime = $canonicalSchedule['start'];
                 $endDateTime = $canonicalSchedule['end'];
-                $isAllDay = $canonicalSchedule['all_day'];
+                // FIX-06: a whole-day reservation is 8:00 AM-5:00 PM on each date, sent as a
+                // timed event ending on its end date (not an all-day event ending at midnight).
+                $isAllDay = $canonicalSchedule['all_day'] && $canonicalSchedule['schedule_type'] !== 'whole_day';
 
             // Normalize every calendar payload boundary to Philippine local time.
             // The API sends wall-clock Manila values (without browser timezone conversion).
@@ -213,7 +215,8 @@ class CalendarController extends Controller
             ? $endDateTime->copy()->setTimezone($manilaTimezone)
             : \Illuminate\Support\Carbon::parse($endDateTime, $manilaTimezone);
 
-        $isAllDay = $canonicalSchedule['all_day'];
+        // FIX-06: same rule as the full feed (whole-day = timed 8:00 AM-5:00 PM).
+        $isAllDay = $canonicalSchedule['all_day'] && $canonicalSchedule['schedule_type'] !== 'whole_day';
         $eventEnd = $isAllDay ? $endDateTime->copy()->addDay()->startOfDay() : $endDateTime;
         $status = (string) $request->status;
         $statusColors = match ($status) {
@@ -232,6 +235,10 @@ class CalendarController extends Controller
             'title' => (string) $request->name_of_activity,
             'start' => $startDateTime->format('Y-m-d\TH:i:s'),
             'end' => $eventEnd->format('Y-m-d\TH:i:s'),
+            // FIX-06: the exact schedule, so the calendar splits multi-day bookings per day
+            // and the tooltip shows the real dates and daily times.
+            'start_datetime' => $startDateTime->format('Y-m-d H:i:s'),
+            'end_datetime' => $endDateTime->format('Y-m-d H:i:s'),
             'allDay' => $isAllDay,
             'status' => $status,
             'venue' => implode(', ', $venueNames),

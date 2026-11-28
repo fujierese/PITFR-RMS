@@ -2346,6 +2346,99 @@ document.addEventListener('DOMContentLoaded', function() {
             });
         }
 
+        // FIX-06: calendar events requests - same-origin, one at a time, debounced while
+        // navigating, cached per range, one retry for network failures only (never for
+        // 403/5xx). Aborted or superseded requests never show errors or overwrite data.
+        var pitfrCalendarFeed = (function () {
+            var cache = {};
+            var timer = null;
+            var controller = null;
+            var pendingReject = null;
+            function abortError() {
+                var error = new Error('Superseded calendar request');
+                error.name = 'AbortError';
+                return error;
+            }
+            function fetchOnce(url, signal) {
+                return fetch(url, {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    signal: signal
+                }).then(async function (response) {
+                    var contentType = (response.headers.get('content-type') || '').toLowerCase();
+                    if (!response.ok) {
+                        var body = await response.text();
+                        var httpError = new Error('Calendar events request failed: HTTP ' + response.status);
+                        httpError.status = response.status;
+                        httpError.details = body.slice(0, 300);
+                        throw httpError;
+                    }
+                    if (!contentType.includes('application/json')) {
+                        var html = await response.text();
+                        var typeError = new Error('Calendar endpoint returned a non-JSON response.');
+                        typeError.status = response.status;
+                        typeError.details = html.slice(0, 300);
+                        throw typeError;
+                    }
+                    return response.json();
+                });
+            }
+            function load(url, key) {
+                if (cache[key]) return Promise.resolve(cache[key]);
+                clearTimeout(timer);
+                if (controller) controller.abort();
+                if (pendingReject) pendingReject(abortError());
+                return new Promise(function (resolve, reject) {
+                    pendingReject = reject;
+                    timer = setTimeout(function () {
+                        pendingReject = null;
+                        var mine = new AbortController();
+                        controller = mine;
+                        var attempt = function (tries) {
+                            return fetchOnce(url, mine.signal).catch(function (error) {
+                                var isNetworkFailure = error && error.name !== 'AbortError' && !error.status;
+                                if (isNetworkFailure && tries === 0 && !mine.signal.aborted) {
+                                    return new Promise(function (wait) { setTimeout(wait, 1200); }).then(function () { return attempt(1); });
+                                }
+                                throw error;
+                            });
+                        };
+                        attempt(0).then(function (data) {
+                            if (controller !== mine) throw abortError(); // a newer request replaced it
+                            cache[key] = data;
+                            resolve(data);
+                        }).catch(reject);
+                    }, 350);
+                });
+            }
+            function showError(error, calendarElement) {
+                console.error('Calendar events could not be loaded.', { status: error && error.status, message: error && error.message, details: error && error.details });
+                document.querySelectorAll('[data-calendar-load-error]').forEach(function (node) { node.remove(); });
+                if (!calendarElement || !calendarElement.parentNode) return;
+                var box = document.createElement('div');
+                box.setAttribute('data-calendar-load-error', '');
+                box.setAttribute('role', 'alert');
+                box.className = 'mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900';
+                var text = document.createElement('p');
+                text.textContent = error && error.status === 403
+                    ? 'The calendar is temporarily unavailable because the server blocked the request. Please try again later.'
+                    : 'The calendar events could not be loaded. Please check your connection and try again.';
+                var retry = document.createElement('button');
+                retry.type = 'button';
+                retry.className = 'rounded-lg bg-amber-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-amber-700';
+                retry.textContent = 'Retry';
+                retry.addEventListener('click', function () {
+                    box.remove();
+                    cache = {};
+                    if (window.calendar) window.calendar.refetchEvents();
+                });
+                box.appendChild(text);
+                box.appendChild(retry);
+                calendarElement.parentNode.insertBefore(box, calendarElement);
+            }
+            return { load: load, showError: showError };
+        })();
+
         var calendar = new FullCalendar.Calendar(calendarEl, {
             initialView: getRequestedScheduleInitialView(),
             validRange: isDateSelectionMode ? { start: localToday } : undefined,
@@ -2517,29 +2610,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     eventsUrl.searchParams.set('venue', requestedVenue);
                 }
 
-                fetch(eventsUrl.toString(), {
-                    credentials: 'same-origin',
-                    headers: {
-                        'Accept': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    }
-                })
-                    .then(async function(response) {
-                        var contentType = (response.headers.get('content-type') || '').toLowerCase();
-
-                        if (!response.ok) {
-                            var errorText = await response.text();
-                            throw new Error('Network response was not ok: ' + response.status + ' ' + response.statusText + (errorText ? ' - ' + errorText.slice(0, 180).replace(/\s+/g, ' ') : ''));
-                        }
-
-                        if (!contentType.includes('application/json')) {
-                            var htmlText = await response.text();
-                            throw new Error('Calendar endpoint returned a non-JSON response. ' + htmlText.slice(0, 180).replace(/\s+/g, ' '));
-                        }
-
-                        return response.json();
-                    })
+                pitfrCalendarFeed.load(eventsUrl.toString(), eventsUrl.toString() + '|' + fetchInfo.startStr + '|' + fetchInfo.endStr)
                     .then(function(data) {
+                        document.querySelectorAll('[data-calendar-load-error]').forEach(function (node) { node.remove(); });
                         console.log('✅ Calendar events loaded successfully:', data);
                         
                         // Store all events globally for dayCell rendering
@@ -2912,18 +2985,9 @@ document.addEventListener('DOMContentLoaded', function() {
                         
                     })
                     .catch(function(error) {
-                        console.error('❌ Failed to load calendar events:', error);
+                        if (error && error.name === 'AbortError') return; // superseded by a newer view
                         failureCallback(error);
-                        var errorDiv = document.createElement('div');
-                        errorDiv.className = 'p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 mb-4';
-                        var strong = document.createElement('strong');
-                        strong.textContent = 'Error loading events:';
-                        errorDiv.appendChild(strong);
-                        var msg = (error && error.message) ? error.message : 'Unknown error';
-                        errorDiv.appendChild(document.createTextNode(' ' + msg + '. Check console for details.'));
-                        if (calendarEl && calendarEl.parentNode) {
-                            calendarEl.parentNode.insertBefore(errorDiv, calendarEl);
-                        }
+                        pitfrCalendarFeed.showError(error, calendarEl);
                     });
             },
             eventContent: function(info) {

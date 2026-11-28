@@ -2178,6 +2178,17 @@ class FacilityRequest extends Model
         ];
     }
 
+    /** FIX-06: whole-day reservation hours, from config('pitfr.whole_day_start'/'whole_day_end'). */
+    public static function wholeDayStart(): string
+    {
+        return (string) config('pitfr.whole_day_start', '08:00');
+    }
+
+    public static function wholeDayEnd(): string
+    {
+        return (string) config('pitfr.whole_day_end', '17:00');
+    }
+
     public static function resolveReservationDuration(string $duration, $startDateValue, $startTimeValue = null, $endDateValue = null, $endTimeValue = null): array
     {
         $normalizedDuration = strtolower(trim($duration));
@@ -2185,11 +2196,12 @@ class FacilityRequest extends Model
         $effectiveEndDate = $endDateValue ?? $effectiveStartDate;
 
         if (in_array($normalizedDuration, ['whole_day', 'whole-day', 'whole day'], true)) {
+            // FIX-06: the shared whole-day hours (same 08:00-17:00 values as before).
             return self::normalizeScheduleRange(
                 $effectiveStartDate,
-                '08:00',
+                self::wholeDayStart(),
                 $effectiveEndDate,
-                '17:00'
+                self::wholeDayEnd()
             );
         }
 
@@ -2219,7 +2231,7 @@ class FacilityRequest extends Model
         $ranges = [];
 
         for ($date = $firstDate->copy(); $date->lte($lastDate); $date->addDay()) {
-            $ranges[] = self::normalizeScheduleRange($date->toDateString(), '08:00', $date->toDateString(), '17:00');
+            $ranges[] = self::normalizeScheduleRange($date->toDateString(), self::wholeDayStart(), $date->toDateString(), self::wholeDayEnd());
         }
 
         return $ranges;

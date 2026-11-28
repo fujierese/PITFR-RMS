@@ -590,8 +590,9 @@ class CalendarEventPayloadTest extends TestCase
         $this->assertSame('approved', $event['status']);
         $this->assertSame('#10B981', $event['backgroundColor']);
         $this->assertSame('#059669', $event['borderColor']);
+        // FIX-06: the exact schedule (no personal data) lets the calendar draw each date.
         $this->assertSame([
-            'id', 'title', 'start', 'end', 'allDay', 'status', 'venue',
+            'id', 'title', 'start', 'end', 'start_datetime', 'end_datetime', 'allDay', 'status', 'venue',
             'backgroundColor', 'borderColor', 'textColor',
         ], array_keys($event));
         $serializedEvent = json_encode($event);
@@ -750,7 +751,7 @@ class CalendarEventPayloadTest extends TestCase
         $this->get(route('calendar.index'))->assertOk()->assertDontSee('id="include-cancelled-events"', false);
     }
 
-    public function test_public_calendar_preserves_whole_day_as_8_am_to_exclusive_midnight(): void
+    public function test_public_calendar_shows_whole_day_as_8_am_to_5_pm(): void
     {
         $requestor = User::factory()->create([
             'name' => 'Whole Day Requestor',
@@ -782,9 +783,10 @@ class CalendarEventPayloadTest extends TestCase
         $event = collect($response->json())->firstWhere('title', 'Whole Day Reservation');
 
         $this->assertNotNull($event);
+        // FIX-06: whole-day = 8:00 AM-5:00 PM, a timed event (not all-day ending at midnight).
         $this->assertSame('2026-09-10T08:00:00', $event['start']);
-        $this->assertSame('2026-09-11T00:00:00', $event['end']);
-        $this->assertTrue($event['allDay']);
+        $this->assertSame('2026-09-10T17:00:00', $event['end']);
+        $this->assertFalse($event['allDay']);
         $this->assertSame('Gymnasium', $event['venue']);
     }
 
@@ -833,9 +835,10 @@ class CalendarEventPayloadTest extends TestCase
             ->firstWhere('extendedProps.facilityRequestId', $request->id);
 
         $this->assertNotNull($event);
-        $this->assertTrue($event['allDay']);
+        // FIX-06: a timed event ending 5:00 PM on its final date.
+        $this->assertFalse($event['allDay']);
         $this->assertSame('2026-11-07T08:00:00', $event['start']);
-        $this->assertSame('2026-11-09T00:00:00', $event['end']);
+        $this->assertSame('2026-11-08T17:00:00', $event['end']);
         $this->assertSame('2026-11-08 17:00:00', $event['end_datetime']);
         $this->assertSame('whole_day', $event['extendedProps']['scheduleType']);
     }
