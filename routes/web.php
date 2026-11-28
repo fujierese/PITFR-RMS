@@ -88,6 +88,9 @@ Route::get('/register/verify', [AuthController::class, 'showVerify'])->name('reg
 Route::post('/register/verify', [AuthController::class, 'verify'])->middleware('throttle:5,1')->name('register.verify.post');
 Route::post('/register/verify/resend', [AuthController::class, 'resendOtp'])->name('register.verify.resend');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+// FIX-04: the host's security check can reload a POST as GET. Logging out still needs
+// POST + CSRF: this page sends that form for the user instead of showing "405".
+Route::get('/logout', [AuthController::class, 'logoutPage'])->name('logout.page');
 
 Route::middleware(['auth', 'role:igp'])->prefix('igp')->group(function (): void {
     Route::get('/dashboard', [IgpController::class, 'index'])->name('igp.index');
@@ -107,6 +110,9 @@ Route::middleware(['auth', 'role:requestor'])->prefix('requestor')->group(functi
     Route::get('/',        fn () => redirect()->route('requestor.index'));
     Route::get('/dashboard', [RequestorController::class, 'index'])->name('requestor.index');
     Route::post('/store',  [RequestorController::class, 'store'])->name('requestor.store');
+    // FIX-04: a submission reloaded as GET (host security check) returns to the form.
+    Route::get('/store', fn () => redirect()->route('requestor.index', ['tab' => 'create'])
+        ->with('warning', 'Your request was not submitted because a security check interrupted it. Your draft is kept; please submit it again.'))->name('requestor.store.retry');
     Route::get('/venue/availability', [RequestorController::class, 'venueAvailability'])->name('requestor.venue.availability');
     Route::get('/requests/{facilityRequest}/edit', [RequestorController::class, 'edit'])->name('requestor.edit');
     Route::put('/requests/{facilityRequest}', [RequestorController::class, 'update'])->name('requestor.update');

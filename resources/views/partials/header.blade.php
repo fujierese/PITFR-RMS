@@ -22,7 +22,7 @@
             </a>
 
             @auth
-            <form method="POST" action="{{ route('logout') }}" class="flex-shrink-0">
+            <form method="POST" action="{{ route('logout') }}" class="flex-shrink-0" data-page-loader>
                 @csrf
                 <button type="submit"
                         class="inline-flex items-center gap-2 rounded-full bg-rose-500 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-rose-500/20 hover:bg-rose-400 transition duration-200">
@@ -68,7 +68,7 @@
 
             <div class="grid grid-cols-1 gap-2">
                 @auth
-                <form method="POST" action="{{ route('logout') }}">
+                <form method="POST" action="{{ route('logout') }}" data-page-loader>
                     @csrf
                     <button type="submit"
                             class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-rose-500 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-400 transition duration-200 shadow-sm">

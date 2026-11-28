@@ -614,7 +614,7 @@
                             <span>{{ $item['label'] }}</span>
                         </a>
 
-                        <form method="POST" action="{{ route('logout') }}" class="ml-8">
+                        <form method="POST" action="{{ route('logout') }}" class="ml-8" data-page-loader>
                             @csrf
                             <button type="submit" data-sidebar-close="true" class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
                                 <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 text-slate-500">

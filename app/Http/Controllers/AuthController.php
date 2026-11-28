@@ -544,6 +544,16 @@ class AuthController extends Controller
         Mail::to($user->username)->send(new RegistrationOtp($otp));
     }
 
+    /** FIX-04: GET /logout (e.g. after the host's security check) - sign out through POST + CSRF. */
+    public function logoutPage(Request $request)
+    {
+        if (! Auth::check()) {
+            return redirect()->route('login');
+        }
+
+        return response()->view('auth.logout-continue')->header('Cache-Control', 'no-store, private');
+    }
+
     public function logout(Request $request)
     {
         Auth::logout();

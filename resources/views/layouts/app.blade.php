@@ -617,5 +617,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
+<x-page-loader />
 </body>
 </html>

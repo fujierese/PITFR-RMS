@@ -232,6 +232,7 @@
                     action="{{ route('login') }}"
                     class="space-y-5"
                     id="loginForm"
+                    data-page-loader
                 >
 
                     @csrf
@@ -407,5 +408,6 @@
     </div>
 
 
+<x-page-loader />
 </body>
 </html>
