@@ -36,13 +36,17 @@
         };
     }
     $reservationLifecycleState = $request->getReservationLifecycleState();
+    // FIX-01-DEC: four separate statuses; the approval status is not replaced by event or
+    // post-event state (an approved reservation stays Approved).
+    $statusSummary = [
+        'approval' => \App\Support\RequestStatusSummary::approval($request),
+        'event' => \App\Support\RequestStatusSummary::event($request),
+        'equipment' => \App\Support\RequestStatusSummary::equipment($request),
+        'proposal' => \App\Support\RequestStatusSummary::proposal($request),
+    ];
     if (in_array($request->status, ['approved', 'completed'], true)) {
-        $requestStatusLabel = $request->getReservationLifecycleLabel();
-        $overallStatusTone = match ($reservationLifecycleState) {
-            'equipment_return_pending' => 'amber',
-            'ongoing', 'completed' => 'sky',
-            default => 'emerald',
-        };
+        $requestStatusLabel = 'Approved';
+        $overallStatusTone = 'emerald';
     }
     $reservationLifecycleStepLabel = in_array($request->status, ['approved', 'completed'], true)
         ? $request->getReservationLifecycleLabel()
@@ -154,14 +158,13 @@
 
     $workflowSteps = [
         ['label' => 'Submitted', 'key' => 'submitted'],
-        ['label' => 'Venue Check', 'key' => 'venue'],
-        ['label' => 'Supply Office Check', 'key' => 'supply_office'],
+        ['label' => 'Venue Verification', 'key' => 'venue'],
+        ['label' => 'Supply Office Availability Verification', 'key' => 'supply_office'],
     ];
     if ($hasAdditionalEquipment) {
         $workflowSteps[] = ['label' => 'Equipment Review', 'key' => 'equipment'];
     }
     $workflowSteps[] = ['label' => 'Final Approval', 'key' => 'approval'];
-    $workflowSteps[] = ['label' => $reservationLifecycleStepLabel, 'key' => 'lifecycle'];
 
     // QA-4: the Venue Check stage shows what actually happened. A venue that needs another
     // schedule, or a suggested new schedule, is not a failed check; only a rejection is.
@@ -206,7 +209,7 @@
 
     $currentWorkflowKey = match (true) {
         in_array($request->status, ['cancelled', 'expired'], true) => null,
-        in_array($request->status, ['approved', 'completed'], true) => 'lifecycle',
+        in_array($request->status, ['approved', 'completed'], true) => null, // approval workflow complete
         $request->status === 'rejected' && $request->venue_status === 'rejected' => 'venue',
         $request->status === 'rejected' && $hasAdditionalEquipment && $request->equipment_status === 'rejected' => 'equipment',
         $request->status === 'rejected' => 'approval',
@@ -224,7 +227,7 @@
         $request->status === 'rejected' && $request->venue_status === 'rejected' => 'Rejected at Venue Review',
         $request->status === 'rejected' && $hasAdditionalEquipment && $request->equipment_status === 'rejected' => 'Rejected at Equipment Review',
         $request->status === 'rejected' => 'Rejected at Final Approval',
-        $request->status === 'approved' || $request->status === 'completed' => $request->getReservationLifecycleLabel(),
+        $request->status === 'approved' || $request->status === 'completed' => 'Approved',
         default => collect($workflowSteps)->firstWhere('key', $currentWorkflowKey)['label'] ?? 'Submitted',
     };
     $pendingRevisionRequesterResponse = $pendingRevisionResponses[(string) $request->requested_by_id] ?? 'pending';
@@ -326,7 +329,7 @@
         $approvalStatusLabel = 'Reservation status';
         $currentApprover = null;
         $nextStep = null;
-    } elseif ($request->status === 'approved') {
+    } elseif (in_array($request->status, ['approved', 'completed'], true)) {
         $approvalTitle = 'Reservation approved';
         $approvalTone = 'emerald';
         $currentApprover = 'Supply Office';
@@ -336,7 +339,9 @@
         $approvalActorName = $approvalActor?->name ?? ($request->approved_by ?: 'Supply Office');
         $approvalActorRole = $approvalActor?->role_label ?? 'Supply Office';
         $approvalTimestamp = $latestApproval?->occurred_at ?? $request->approved_date;
-        $approvalBody = 'This reservation request was approved by ' . $approvalActorName . ', ' . $approvalActorRole . ', on ' . $formatApprovalDate($approvalTimestamp) . '.';
+        // FIX-01-DEC: consistent wording; the approving user is kept below it.
+        $approvalBody = \App\Support\RequestStatusSummary::approvalSentence($request)
+            . ($approvalActorName && $approvalActorName !== 'Supply Office' ? ' Final approver: ' . $approvalActorName . '.' : '');
     } elseif ($request->status === 'rejected') {
         $approvalTitle = 'Reservation rejected';
         $approvalTone = 'rose';
@@ -586,7 +591,7 @@
                 @if($approvalCutoffReason)
                     <p class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="status" data-approval-cutoff>{{ $approvalCutoffReason }}</p>
                 @endif
-                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 {{ $hasAdditionalEquipment ? 'lg:grid-cols-6' : 'lg:grid-cols-5' }}">
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 {{ $hasAdditionalEquipment ? 'lg:grid-cols-5' : 'lg:grid-cols-4' }}">
                     @foreach($workflowSteps as $index => $step)
                         @php
                             $stepStatus = $workflowStatuses[$step['key']] ?? 'pending';
@@ -665,17 +670,29 @@
 
         @if($hasAdditionalEquipment && $request->status === 'approved')
             <section class="mt-5 rounded-[24px] border border-amber-200 bg-amber-50 p-4 sm:p-5" aria-labelledby="equipment-return-progress-title">
-                <h2 id="equipment-return-progress-title" class="text-base font-semibold text-amber-950">Equipment return progress</h2>
-                <p class="mt-1 text-sm text-amber-900">Returned and missing items count as accounted for. Damaged items count as returned but are not lent out again.</p>
-                <ul class="mt-3 space-y-2 text-sm text-slate-800">
-                    @foreach($additionalEquipmentQuantities as $itemName => $quantity)
-                        @php $outstanding = (int) ($returnOutstandingQuantities[$itemName] ?? 0); @endphp
-                        <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-100 bg-white px-3 py-2">
-                            <span class="font-medium">{{ $itemName }}</span>
-                            <span>{{ $outstanding === 0 ? 'Accounted for' : $outstanding . ' of ' . $quantity . ' still unaccounted for' }}</span>
-                        </li>
-                    @endforeach
-                </ul>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h2 id="equipment-return-progress-title" class="text-base font-semibold text-amber-950">Equipment return</h2>
+                    <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-amber-900 ring-1 ring-amber-200" data-equipment-return-status>{{ $statusSummary['equipment']['label'] }}</span>
+                </div>
+                <p class="mt-1 text-sm text-amber-900">Post-event accountability, separate from the reservation approval. Missing and damaged equipment must be accounted for; damaged equipment is not lent out again. Units are marked Missing only when a custodian records them as missing.</p>
+                <div class="mt-3 overflow-x-auto rounded-xl border border-amber-100 bg-white">
+                    <table class="min-w-full text-left text-sm text-slate-800" data-equipment-return-table>
+                        <thead class="border-b border-amber-100 text-xs uppercase tracking-wide text-slate-500">
+                            <tr><th class="px-3 py-2 font-semibold">Item</th><th class="px-3 py-2 font-semibold">Quantity</th><th class="px-3 py-2 font-semibold">Returned</th><th class="px-3 py-2 font-semibold">Outstanding</th><th class="px-3 py-2 font-semibold">Status</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-amber-50">
+                            @foreach($statusSummary['equipment']['items'] as $returnItem)
+                                <tr>
+                                    <td class="px-3 py-2 font-medium">{{ $returnItem['name'] }}</td>
+                                    <td class="px-3 py-2">{{ $returnItem['quantity'] }}</td>
+                                    <td class="px-3 py-2">{{ $returnItem['returned'] }}@if($returnItem['damaged'] > 0) <span class="text-xs text-rose-700">({{ $returnItem['damaged'] }} damaged)</span>@endif</td>
+                                    <td class="px-3 py-2">{{ $returnItem['outstanding'] }}@if($returnItem['missing'] > 0) <span class="text-xs text-rose-700">({{ $returnItem['missing'] }} missing)</span>@endif</td>
+                                    <td class="px-3 py-2"><span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ match ($returnItem['status']) { 'Returned' => 'bg-emerald-100 text-emerald-800', 'Pending Return' => 'bg-amber-100 text-amber-900', default => 'bg-rose-100 text-rose-800' } }}">{{ $returnItem['status'] }}</span></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
 
                 @if($canRecordEquipmentReturn && $returnFormItems !== [])
                     @can('returnEquipment', $request)
@@ -1685,29 +1702,39 @@
         @endif
     </div>
 
-    <div style="margin-bottom: 24px !important;" class="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
-        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Overall Status</p>
-                <p class="mt-3 text-lg font-semibold text-slate-900">{{ $requestStatusLabel }}</p>
-                @if(in_array((int) $request->id, \App\Services\SupplyOfficeDecisions::needsResolutionIds(), true))
-                    <span class="mt-2 inline-flex rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-800 ring-1 ring-rose-200" data-needs-resolution>Needs Resolution</span>
-                @endif
-            </div>
-            <div class="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Current Workflow Stage</p>
-                <p class="mt-3 text-lg font-semibold text-slate-900">{{ $workflowStageLabel }}</p>
-            </div>
-            <div class="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Request Date</p>
-                <p class="mt-3 text-lg font-semibold text-slate-900">{{ $requestDateLabel }}</p>
-            </div>
-            <div class="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-                <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Last Updated</p>
-                <p class="mt-3 text-lg font-semibold text-slate-900">{{ $lastUpdatedLabel ?? 'Not updated yet' }}</p>
-            </div>
+    {{-- FIX-01-DEC: separate statuses (approval, event, equipment return, activity proposal). --}}
+    <section style="margin-bottom: 24px !important;" class="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm" aria-label="Request status" data-status-summary>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            @foreach([
+                'approval' => 'Reservation Approval',
+                'event' => 'Event Status',
+                'equipment' => 'Equipment Return',
+                'proposal' => 'Activity Proposal',
+            ] as $statusKey => $statusTitle)
+                @php
+                    $card = $statusSummary[$statusKey];
+                    $cardTone = match ($card['tone']) {
+                        'emerald' => 'bg-emerald-100 text-emerald-800 ring-emerald-200',
+                        'rose' => 'bg-rose-100 text-rose-800 ring-rose-200',
+                        'amber' => 'bg-amber-100 text-amber-900 ring-amber-200',
+                        'sky' => 'bg-sky-100 text-sky-800 ring-sky-200',
+                        default => 'bg-slate-100 text-slate-700 ring-slate-200',
+                    };
+                @endphp
+                <div class="rounded-3xl border border-slate-200 bg-slate-50 p-5" data-status-card="{{ $statusKey }}">
+                    <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">{{ $statusTitle }}</p>
+                    <span class="mt-3 inline-flex rounded-full px-3 py-1 text-sm font-semibold ring-1 {{ $cardTone }}" data-status-label>{{ $card['label'] }}</span>
+                    @if($statusKey === 'approval' && in_array((int) $request->id, \App\Services\SupplyOfficeDecisions::needsResolutionIds(), true))
+                        <span class="mt-2 inline-flex rounded-full bg-rose-100 px-2.5 py-1 text-xs font-semibold text-rose-800 ring-1 ring-rose-200" data-needs-resolution>Needs Resolution</span>
+                    @endif
+                    @if($card['detail'])
+                        <p class="mt-2 text-sm text-slate-600">{{ $card['detail'] }}</p>
+                    @endif
+                </div>
+            @endforeach
         </div>
-    </div>
+        <p class="mt-4 text-xs text-slate-500">Requested {{ $requestDateLabel }}@if($lastUpdatedLabel) · Last updated {{ $lastUpdatedLabel }}@endif</p>
+    </section>
 
     @php
         $includedEquipmentCount = array_sum(array_map('count', $venueIncludedEquipment));
@@ -2039,7 +2066,7 @@
                     </div>
                     <div class="flex-1">
                         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                            <p class="text-sm font-semibold {{ $isEquipmentReturn && $isCompletedReturn ? 'text-emerald-900' : 'text-slate-800' }} capitalize">{{ ucfirst(str_replace('_', ' ', $history->action)) }}</p>
+                            <p class="text-sm font-semibold {{ $isEquipmentReturn && $isCompletedReturn ? 'text-emerald-900' : 'text-slate-800' }}" data-history-title>{{ \App\Support\ActivityStatus::title((string) $history->action, $historyDetail) }}</p>
                             <p class="text-xs text-slate-500">{{ \Carbon\Carbon::parse($history->occurred_at)->format('M j, Y g:i A') }}</p>
                         </div>
                         @if($historyDetail !== '')

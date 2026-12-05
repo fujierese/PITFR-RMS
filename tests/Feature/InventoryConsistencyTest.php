@@ -162,7 +162,8 @@ class InventoryConsistencyTest extends TestCase
             $this->actingAs($requester)->get(route('request.show', $request))
                 ->assertOk()
                 ->assertSee('border-amber-200 bg-amber-50/60', false)
-                ->assertSee('1 of 2 still unaccounted for');
+                ->assertSee('Pending Return')
+                ->assertSee('data-equipment-return-table', false);
             $this->actingAs($custodian);
 
             $this->post(route('custodian.return', $request), [

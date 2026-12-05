@@ -31,6 +31,10 @@
     $previousVersions = $latest ? $proposalVersions->where('id', '!=', $latest->id)->values() : $proposalVersions;
     $latestUrl = $latest ? route('request.activity-proposal.file', ['id' => $request->id, 'version' => $latest->id]) : null;
     $latestIsPdf = $latest && strtolower(pathinfo((string) $latest->file_name, PATHINFO_EXTENSION)) === 'pdf';
+    // FIX-01-DEC: a draft past the deadline is "Final Copy Overdue"; the draft is kept and
+    // the reservation approval is not changed.
+    $proposalOverall = \App\Support\RequestStatusSummary::proposal($request);
+    $complianceLabel = $proposalSummary['compliance'] === 'overdue' ? $proposalOverall['label'] : $proposalSummary['compliance_label'];
 @endphp
 <section id="activity-proposal" style="margin-bottom: 24px !important;" class="scroll-mt-24 rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm" aria-labelledby="activity-proposal-title">
     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -40,7 +44,7 @@
         </div>
         <div class="flex flex-wrap gap-2 text-xs font-semibold">
             <span class="rounded-full px-3 py-1 {{ $docTone }}" data-proposal-status="{{ $docStatus }}">{{ $proposalSummary['document_label'] }}</span>
-            <span class="rounded-full px-3 py-1 {{ $complianceTone }}" data-proposal-compliance="{{ $proposalSummary['compliance'] }}">{{ $proposalSummary['compliance_label'] }}</span>
+            <span class="rounded-full px-3 py-1 {{ $complianceTone }}" data-proposal-compliance="{{ $proposalSummary['compliance'] }}">{{ $complianceLabel }}</span>
         </div>
     </div>
 
@@ -49,6 +53,10 @@
         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Submission deadline</p>
         @if($deadlineAt)
             <p class="mt-1 text-base font-semibold text-slate-900">{{ $deadlineAt->format('l, M j, Y') }} · until {{ $deadlineAt->format('g:i A') }}</p>
+            <p class="mt-1 text-sm {{ $proposalSummary['compliance'] === 'overdue' ? 'font-semibold text-rose-700' : 'text-slate-600' }}" data-proposal-deadline-status>Deadline status: {{ $complianceLabel }}</p>
+            @if($proposalSummary['compliance'] === 'overdue')
+                <p class="mt-1 text-sm text-rose-800" data-proposal-overdue-note>{{ $docStatus === 'draft_submitted' ? 'The Final Copy was not submitted by the deadline. The draft remains on record.' : 'The Activity Proposal was not submitted by the deadline.' }} The reservation approval is not affected.</p>
+            @endif
             @if($isOwner && ! in_array($docStatus, ['for_verification', 'verified'], true))
                 <p class="mt-1 text-sm text-slate-600">Please submit your Final Copy on or before the assigned deadline.</p>
             @endif

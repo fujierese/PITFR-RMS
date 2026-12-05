@@ -285,7 +285,9 @@ class FacilityRequestWorkflowTest extends TestCase
         $response->assertSee('🕐', false);
         $response->assertDontSee('>Completed</span>', false);
         $response->assertDontSee('>Current</span>', false);
-        $response->assertDontSee('>Upcoming</span>', false);
+        // FIX-01-DEC: "Upcoming" now appears only as the separate Event Status, not as a workflow step.
+        $response->assertSee('data-status-card="event"', false);
+        $response->assertDontSee('data-step="lifecycle"', false);
     }
 
     public function test_request_details_separates_venue_included_equipment_from_additional_requests(): void
@@ -373,7 +375,8 @@ class FacilityRequestWorkflowTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Current stage: Venue Availability Confirmation')
-            ->assertSee('Current Workflow Stage')
+            ->assertSee('Reservation Approval')
+            ->assertDontSee('Current Workflow Stage')
             ->assertDontSee('>Equipment Review</p>', false);
 
         $html = $response->getContent();
@@ -500,7 +503,9 @@ class FacilityRequestWorkflowTest extends TestCase
             ->get(route('request.show', $approvedRequest))
             ->assertOk()
             ->assertSee('Reservation approved')
-            ->assertSee('approved by Juan Dela Cruz, Supply Office');
+            ->assertSee('This reservation request was approved by the PIT Supply Office on')
+            ->assertSee('Final approver: Juan Dela Cruz.')
+            ->assertDontSee('approved by Juan Dela Cruz, Supply Office');
     }
 
     public function test_request_details_groups_consecutive_dates_and_displays_activity_items_and_status(): void

@@ -51,6 +51,55 @@ final class ActivityStatus
         'info' => '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8v.01"/>',
     ];
 
+    /**
+     * FIX-01-DEC: one consistent title per recorded event (display only; the stored
+     * action, time, user and detail are not changed).
+     */
+    public static function title(string $action, string $detail = ''): string
+    {
+        $a = strtolower($action);
+        if ($a === 'custodian_endorsed') {
+            return str_starts_with(ltrim($detail), 'Venue') ? 'Venue Availability Verified' : 'Equipment Request Endorsed';
+        }
+        if ($a === 'equipment_returned') {
+            return match (true) {
+                str_contains($detail, 'Missing:') => 'Equipment Missing',
+                str_contains($detail, 'Damaged:') => 'Equipment Damaged',
+                default => 'Equipment Returned',
+            };
+        }
+        if (str_starts_with($a, 'proposal_deadline_')) {
+            return match ($a) {
+                'proposal_deadline_extended' => 'Activity Proposal Deadline Extended',
+                'proposal_deadline_modified' => 'Activity Proposal Deadline Changed',
+                default => 'Activity Proposal Deadline Assigned',
+            };
+        }
+
+        return match ($a) {
+            'submitted', 'outsider_inquiry_submitted' => 'Request Submitted',
+            'availability_confirmed' => 'Reservation Availability Verified',
+            'capacity_exception_approved' => 'Capacity Exception Approved',
+            'capacity_exception_not_approved' => 'Capacity Exception Not Approved',
+            'capacity_alternative_accepted' => 'Alternative Venue Accepted',
+            'final_approved', 'approved' => 'Reservation Approved',
+            'final_rejected' => 'Reservation Rejected',
+            'proposal_overdue' => 'Final Copy Submission Overdue',
+            'proposal_submitted' => 'Activity Proposal Submitted',
+            'proposal_verified' => 'Activity Proposal Verified',
+            'proposal_correction_requested' => 'Activity Proposal Correction Requested',
+            'proposal_followup' => 'Activity Proposal Follow-up',
+            'equipment_declined' => 'Equipment Request Declined',
+            'equipment_issue_reported' => 'Equipment Issue Reported',
+            'requestor_edited' => 'Request Edited',
+            'revision_requested' => 'Revision Requested',
+            'cancelled', 'request_cancelled' => 'Reservation Cancelled',
+            'cancellation_requested' => 'Cancellation Requested',
+            'request_expired' => 'Request Expired',
+            default => ucfirst(str_replace('_', ' ', $a)),
+        };
+    }
+
     public static function forAction(string $action, ?bool $returnCompleted = null): string
     {
         $a = strtolower($action);
@@ -64,7 +113,8 @@ final class ActivityStatus
             str_contains($a, 'cancel') => 'cancelled',
             str_contains($a, 'expired') => 'cancelled',
             str_contains($a, 'issue') || str_contains($a, 'conflict') || str_contains($a, 'escalat') => 'warning',
-            str_contains($a, 'not_endorsed') || str_contains($a, 'rejected') || str_contains($a, 'declined') => 'rejected',
+            str_contains($a, 'not_endorsed') || str_contains($a, 'not_approved') || str_contains($a, 'rejected') || str_contains($a, 'declined') => 'rejected',
+            $a === 'proposal_overdue' => 'warning',
             str_contains($a, 'unavailable') || str_contains($a, 'revision_requested') || str_contains($a, 'needs_') || str_contains($a, 'change_request') || $a === 'change_requested' => 'revision',
             str_contains($a, 'approved') || str_contains($a, 'endorsed') || str_contains($a, 'confirmed') || str_contains($a, 'accepted') || str_contains($a, 'completed') => 'approved',
             str_contains($a, 'edited') => 'edited',

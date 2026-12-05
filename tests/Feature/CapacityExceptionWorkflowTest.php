@@ -79,10 +79,10 @@ class CapacityExceptionWorkflowTest extends TestCase
         $request = $this->request();
 
         $this->actingAs($this->gymCustodian)->get(route('request.show', $request))->assertOk()
-            ->assertSee('Capacity Exception Requested')->assertSee('The whole department attends.')
+            ->assertSee('Awaiting Venue Custodian Decision')->assertSee('The whole department attends.')
             ->assertSee('Approve Capacity Exception')->assertSee('Do Not Approve Capacity Exception');
         $this->actingAs($this->supply)->get(route('request.show', $request))->assertOk()
-            ->assertSee('Capacity Exception Requested')->assertDontSee('Approve Capacity Exception');
+            ->assertSee('Awaiting Venue Custodian Decision')->assertDontSee('Approve Capacity Exception');
 
         $this->decide($this->hallCustodian, $request, ['decision' => 'approved'])->assertForbidden();
         $this->decide($this->supply, $request, ['decision' => 'approved'])->assertForbidden();

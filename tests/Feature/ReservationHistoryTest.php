@@ -315,14 +315,16 @@ class ReservationHistoryTest extends TestCase
             $this->actingAs($requester)
                 ->get(route('request.show', $reservation))
                 ->assertOk()
-                ->assertSee('Ongoing Event');
+                ->assertSee('data-status-card="event"', false)
+                ->assertSee('Ongoing');
 
             Carbon::setTestNow(Carbon::parse('2030-04-12 17:01:00'));
             $this->assertSame('equipment_return_pending', $reservation->getReservationLifecycleState());
             $this->assertFalse($reservation->isReservationComplete());
             $this->get(route('request.show', $reservation))
                 ->assertOk()
-                ->assertSee('Event Ended — Equipment Return Pending');
+                ->assertSee('Pending Return')
+                ->assertDontSee('Event Ended — Equipment Return Pending');
 
             $reservation->equipment_returned_status = 'fulfilled';
             $this->assertSame('completed', $reservation->getReservationLifecycleState());

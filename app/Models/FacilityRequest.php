@@ -1351,6 +1351,14 @@ class FacilityRequest extends Model
         return [$starts[0], $ends[0]];
     }
 
+    /** FIX-01-DEC: when the reserved schedule starts (earliest venue start). */
+    public function getReservationLifecycleStartDateTime(): Carbon
+    {
+        [$start] = $this->getReservationLifecycleBounds();
+
+        return $start;
+    }
+
     public function getReservationLifecycleEndDateTime(): Carbon
     {
         [, $end] = $this->getReservationLifecycleBounds();

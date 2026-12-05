@@ -10,16 +10,23 @@
     $decidable = $viewer ? $capacityService->decidableVenuesFor($request, $viewer) : [];
     $isOwner = $viewer && (int) $request->requested_by_id === (int) $viewer->id;
     $field = 'mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm';
+    // FIX-01-DEC: the status follows the recorded decision; once approved it no longer says "Requested".
+    $capacityStatus = match ($request->capacity_exception_status) {
+        'approved' => ['Approved', 'bg-emerald-100 text-emerald-800'],
+        'rejected' => ['Not Approved', 'bg-rose-100 text-rose-800'],
+        default => ['Awaiting Venue Custodian Decision', 'bg-amber-100 text-amber-800'],
+    };
+    // Requests decided before per-venue records: the reviewer stored on the request.
+    $legacyReviewer = $request->capacity_exception_reviewed_by_id ? \App\Models\User::find($request->capacity_exception_reviewed_by_id) : null;
+    $legacyReviewedAt = $request->capacity_exception_reviewed_at;
 @endphp
 @if($exceptionVenues !== [] || collect((array) ($request->capacity_exception_decisions ?? []))->contains(fn ($d) => ($d['decision'] ?? null) === 'not_approved' && ($d['requestor_response'] ?? null) === null))
 <section id="capacity-exception" class="mb-6 scroll-mt-24 rounded-3xl border border-amber-200 bg-white p-5 shadow-sm sm:p-6" data-capacity-exception>
     <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-lg font-semibold text-slate-900">Capacity Exception Requested</h2>
-        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ match ($request->capacity_exception_status) { 'approved' => 'bg-emerald-100 text-emerald-800', 'rejected' => 'bg-rose-100 text-rose-800', default => 'bg-amber-100 text-amber-800' } }}">
-            {{ match ($request->capacity_exception_status) { 'approved' => 'Approved by venue custodian', 'rejected' => 'Not approved', default => 'Waiting for venue custodian' } }}
-        </span>
+        <h2 class="text-lg font-semibold text-slate-900">Capacity Exception</h2>
+        <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $capacityStatus[1] }}" data-capacity-status>{{ $capacityStatus[0] }}</span>
     </div>
-    <p class="mt-1 text-sm text-slate-600">The venue custodian decides whether the venue can hold more participants than its registered capacity. This is not a reservation approval.</p>
+    <p class="mt-1 text-sm text-slate-600">The venue custodian decides whether the venue can hold more participants than its registered capacity. This is a capacity decision only; it is not the reservation approval.</p>
 
     <div class="mt-4 space-y-4">
         @foreach((array) ($request->capacity_exception_decisions ?? []) + array_fill_keys(array_keys($exceptionVenues), null) as $venueName => $ignored)
@@ -32,21 +39,30 @@
                 }
                 $participants = $decision['participants'] ?? $request->participantsForVenue($venueName);
                 $capacity = $decision['capacity'] ?? \App\Models\Venue::where('name', $venueName)->value('capacity');
+                $venueDecision = $decision['decision'] ?? (in_array($request->capacity_exception_status, ['approved', 'rejected'], true) && $inRequest ? ($request->capacity_exception_status === 'approved' ? 'approved' : 'not_approved') : null);
+                $decidedBy = $decision ? ($decision['by_name'] ?? null) : $legacyReviewer?->name;
+                $decidedAt = $decision ? ($decision['at'] ?? null) : $legacyReviewedAt;
+                $additional = ($venueDecision === 'approved' && $capacity) ? max(0, (int) $participants - (int) $capacity) : null;
             @endphp
             <article class="rounded-2xl border border-slate-200 bg-slate-50 p-4" data-capacity-venue="{{ $venueName }}">
                 <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
                     <div><dt class="inline text-slate-500">Venue:</dt> <dd class="inline font-semibold text-slate-900">{{ $venueName }}</dd></div>
+                    <div><dt class="inline text-slate-500">Status:</dt> <dd class="inline font-semibold {{ $venueDecision === 'approved' ? 'text-emerald-800' : ($venueDecision === 'not_approved' ? 'text-rose-800' : 'text-amber-800') }}" data-capacity-venue-status>{{ match ($venueDecision) { 'approved' => 'Approved', 'not_approved' => 'Not Approved', default => 'Awaiting Venue Custodian Decision' } }}</dd></div>
                     <div><dt class="inline text-slate-500">Requested participants:</dt> <dd class="inline font-semibold text-slate-900">{{ $participants }}</dd></div>
-                    <div><dt class="inline text-slate-500">Maximum capacity:</dt> <dd class="inline font-semibold text-slate-900">{{ $capacity ?? 'Not set' }}</dd></div>
-                    <div class="sm:col-span-2"><dt class="inline text-slate-500">Requestor's reason:</dt> <dd class="inline text-slate-800">{{ $exceptionVenues[$venueName] ?? ((array) ($request->capacity_exceptions ?? []))[$venueName] ?? '—' }}</dd></div>
+                    <div><dt class="inline text-slate-500">Registered capacity:</dt> <dd class="inline font-semibold text-slate-900">{{ $capacity ?? 'Not set' }}</dd></div>
+                    @if($additional !== null)
+                        <div><dt class="inline text-slate-500">Approved additional capacity:</dt> <dd class="inline font-semibold text-slate-900" data-capacity-additional>{{ $additional }}</dd></div>
+                    @endif
+                    <div class="sm:col-span-2"><dt class="inline text-slate-500">Reason for exception:</dt> <dd class="inline text-slate-800">{{ $exceptionVenues[$venueName] ?? ((array) ($request->capacity_exceptions ?? []))[$venueName] ?? '—' }}</dd></div>
+                    @if($venueDecision)
+                        <div><dt class="inline text-slate-500">Decided by:</dt> <dd class="inline font-semibold text-slate-900">{{ $decidedBy ?? 'Not recorded' }}</dd></div>
+                        <div><dt class="inline text-slate-500">Decision time:</dt> <dd class="inline text-slate-800">{{ $decidedAt ? \App\Support\RequestStatusSummary::dateTime($decidedAt) : 'Not recorded' }}</dd></div>
+                    @endif
                 </dl>
 
                 @if($decision)
                     <div class="mt-3 rounded-xl border px-3 py-2 text-sm {{ $decision['decision'] === 'approved' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900' }}">
-                        <p class="font-semibold">
-                            {{ $decision['decision'] === 'approved' ? 'Capacity exception approved' : 'Capacity exception not approved' }}
-                            by {{ $decision['by_name'] ?? 'the venue custodian' }} on {{ \Carbon\Carbon::parse($decision['at'])->timezone(config('app.timezone'))->format('M j, Y g:i A') }}
-                        </p>
+                        <p class="font-semibold">{{ $decision['decision'] === 'approved' ? 'Capacity Exception Approved' : 'Capacity Exception Not Approved' }}</p>
                         @if($decision['remarks'] ?? null)<p class="mt-1">Remarks: {{ $decision['remarks'] }}</p>@endif
                         @if($decision['reason'] ?? null)<p class="mt-1">Reason: {{ $decision['reason'] }}</p>@endif
                         @if($decision['suggested_venue'] ?? null)
@@ -86,6 +102,8 @@
                             @endif
                         </div>
                     @endif
+                @elseif($venueDecision)
+                    {{-- Decided before per-venue records were kept; the stored decision is shown above. --}}
                 @elseif(in_array($venueName, $decidable, true))
                     {{-- Venue Custodian: the decision for their own venue. --}}
                     @php $alternatives = $capacityService->alternativeVenues($request, $venueName); $key = md5($venueName); @endphp

@@ -221,7 +221,7 @@ class RequestorSearchBackendTest extends TestCase
 
         $detailResponse = $this->get(route('request.show', $request));
         $detailResponse->assertOk()
-            ->assertSee('Overall Status')
+            ->assertSee('Reservation Approval')
             ->assertSee('Cancelled')
             ->assertSee('Current stage: Cancelled')
             ->assertSee('the approval workflow has ended')
