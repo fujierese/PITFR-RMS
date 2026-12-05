@@ -110,7 +110,7 @@ class ReservationHistoryTest extends TestCase
                 ->assertOk()
                 ->assertSee($matchingReservation->control_number)
                 ->assertDontSee('HISTORY-FILTER-OTHER')
-                ->assertSee('1 reservation found')
+                ->assertSee('1 reservation match')
                 ->assertSee('value="2029" selected', false)
                 ->assertSee('value="CHIC" selected', false)
                 ->assertSee('Oct 10, 2029 · 8:00 AM – 11:59 AM')
