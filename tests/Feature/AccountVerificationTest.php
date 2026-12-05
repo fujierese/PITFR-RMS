@@ -42,6 +42,8 @@ class AccountVerificationTest extends TestCase
             'password' => 'Password12345!',
             'password_confirmation' => 'Password12345!',
             'requestor_type' => 'outsider',
+            'contact_number' => '09171234567',
+            'org_representative' => 'no',
             'verification_id_type' => 'philsys',
             'verification_id' => $this->idImage('national-id.png'),
         ], $overrides);

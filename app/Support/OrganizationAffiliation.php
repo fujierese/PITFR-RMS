@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\StudentOrganization;
 use App\Models\StudentOrganizationMember;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -15,11 +16,14 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * FIX-07: student organization position / representative verification, separate from
- * identity and enrolment verification. A student who claims an officer position must
- * submit proof naming the student, the organization, the position and the academic year.
- * Only an approved affiliation creates the organization membership that lets the student
- * submit requests for the organization.
+ * Organization Authorization (FIX-07, finalized in FIX-02-DEC), kept separate from
+ * Account Verification:
+ *   Account Verification       - Supply Office: PIT identity and affiliation.
+ *   Organization Authorization - the institutionally designated authority: whether the
+ *                                student may act for a student organization.
+ * Statuses: Not Applicable, Pending Verification, Authorized, Not Authorized, Expired.
+ * Only an authorized, unexpired, unrevoked membership lets a verified student submit
+ * reservations for that organization (enforced in User::studentOrganizations()).
  */
 class OrganizationAffiliation
 {
@@ -29,11 +33,30 @@ class OrganizationAffiliation
         'appointment_certification' => 'Official appointment or election certification',
     ];
 
-    public const STATUS_LABELS = [
-        'pending' => 'Waiting for Supply Office review',
-        'verified' => 'Organization position verified',
-        'rejected' => 'Organization position not verified',
+    public const POSITIONS = [
+        'President', 'Vice President', 'Secretary', 'Treasurer', 'Auditor',
+        'Public Information Officer', 'Business Manager', 'Authorized Representative',
     ];
+
+    public const STATUS_LABELS = [
+        'not_applicable' => 'Not Applicable',
+        'pending' => 'Pending Verification',
+        'authorized' => 'Authorized',
+        'not_authorized' => 'Not Authorized',
+        'expired' => 'Expired',
+    ];
+
+    public const STATUS_TONES = [
+        'not_applicable' => 'bg-slate-100 text-slate-700 ring-slate-200',
+        'pending' => 'bg-amber-100 text-amber-900 ring-amber-200',
+        'authorized' => 'bg-emerald-100 text-emerald-800 ring-emerald-200',
+        'not_authorized' => 'bg-rose-100 text-rose-800 ring-rose-200',
+        'expired' => 'bg-slate-200 text-slate-800 ring-slate-300',
+    ];
+
+    public const NO_AFFILIATION_MESSAGE = 'You can still create your PITFR-RMS account. However, submitting reservations on behalf of a student organization requires verified organization authorization. You may request organization affiliation later through your account profile.';
+
+    public const YES_AFFILIATION_MESSAGE = 'Submitting organization details does not automatically grant reservation privileges. The designated organization authority must first authorize you as a representative of the organization.';
 
     public static function enabled(): bool
     {
@@ -45,26 +68,54 @@ class OrganizationAffiliation
         return app($key);
     }
 
-    /** A student claims an officer/representative position: organization + a position other than "Member". */
-    public static function claimsPosition(?string $organizationId, ?string $position): bool
+    /** Validity / revocation columns on memberships (FIX-02-DEC migration). */
+    public static function authorizationColumns(): bool
     {
-        $position = trim((string) $position);
+        $key = 'pitfr.org_authorization_columns';
+        if (! app()->bound($key)) {
+            app()->instance($key, Schema::hasColumn('student_organization_members', 'authorized_until'));
+        }
 
-        return (int) $organizationId > 0 && $position !== '' && ! in_array(mb_strtolower($position), ['member', 'student', 'none', 'n/a'], true);
+        return app($key);
     }
 
+    /** Institution policy: is proof of the position required with the request? */
+    public static function evidenceRequired(): bool
+    {
+        return (bool) config('pitfr.org_authorization_evidence_required', true);
+    }
+
+    /** The designated authority: flagged by the System Administrator, or a System Administrator. */
+    public static function canAuthorize(?User $actor): bool
+    {
+        if (! $actor || $actor->is_active === false) {
+            return false;
+        }
+
+        return (bool) ($actor->org_authority ?? false) || $actor->isSystemAdmin();
+    }
+
+    /** Rules for the organization and position (and evidence per policy). */
     public static function rules(): array
     {
+        $evidence = self::evidenceRequired() ? 'required' : 'nullable';
+
         return [
-            'org_affiliation_document_type' => ['required', Rule::in(array_keys(self::DOCUMENT_TYPES))],
-            'org_affiliation_document' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-            'org_affiliation_academic_year' => ['required', Rule::in(AccountVerificationDocuments::academicYears())],
+            'student_organization_id' => ['required', 'integer', Rule::exists('student_organizations', 'id')->where('is_active', true)],
+            'org_position' => ['required', 'string', Rule::in(self::POSITIONS)],
+            'org_affiliation_document' => [$evidence, 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'org_affiliation_document_type' => [Rule::requiredIf(fn (): bool => self::evidenceRequired() || request()->hasFile('org_affiliation_document')), 'nullable', Rule::in(array_keys(self::DOCUMENT_TYPES))],
+            'org_affiliation_academic_year' => [Rule::requiredIf(fn (): bool => self::evidenceRequired() || request()->hasFile('org_affiliation_document')), 'nullable', Rule::in(AccountVerificationDocuments::academicYears())],
         ];
     }
 
     public static function messages(): array
     {
         return [
+            'student_organization_id.required' => 'Choose your student organization.',
+            'student_organization_id.exists' => 'Choose one of the listed student organizations.',
+            'org_position.required' => 'Choose your position in the organization.',
+            'org_position.in' => 'Choose one of the listed positions.',
             'org_affiliation_document_type.required' => 'Choose the document that proves your organization position.',
             'org_affiliation_document.required' => 'Upload proof of your organization position. Your COR does not show it.',
             'org_affiliation_document.mimes' => 'The organization document must be a JPG, PNG or PDF file.',
@@ -74,19 +125,36 @@ class OrganizationAffiliation
         ];
     }
 
-    /** @return array<string, mixed> user columns for a submitted claim (file stored privately). */
+    /** @return array<string, mixed> user columns for a submitted authorization request (file stored privately). */
     public static function storeClaim(Request $request): array
     {
         $file = $request->file('org_affiliation_document');
 
         return [
             'org_affiliation_status' => 'pending',
-            'org_affiliation_document_type' => $request->input('org_affiliation_document_type'),
-            'org_affiliation_file' => $file->storeAs('verification-ids', Str::uuid() . '.' . strtolower($file->getClientOriginalExtension() ?: $file->extension()), 'local'),
-            'org_affiliation_academic_year' => $request->input('org_affiliation_academic_year'),
+            'claimed_student_organization_id' => (int) $request->input('student_organization_id'),
+            'org_affiliation_position' => (string) $request->input('org_position'),
+            'org_affiliation_document_type' => $file ? $request->input('org_affiliation_document_type') : null,
+            'org_affiliation_file' => $file
+                ? $file->storeAs('verification-ids', Str::uuid() . '.' . strtolower($file->getClientOriginalExtension() ?: $file->extension()), 'local')
+                : null,
+            'org_affiliation_academic_year' => $file ? $request->input('org_affiliation_academic_year') : null,
             'org_affiliation_note' => null,
             'org_affiliation_reviewed_by_id' => null,
             'org_affiliation_reviewed_at' => null,
+        ];
+    }
+
+    /** @return array<string, mixed> user columns when the student is not a representative. */
+    public static function notApplicableColumns(): array
+    {
+        return [
+            'org_affiliation_status' => 'not_applicable',
+            'claimed_student_organization_id' => null,
+            'org_affiliation_position' => null,
+            'org_affiliation_document_type' => null,
+            'org_affiliation_file' => null,
+            'org_affiliation_academic_year' => null,
         ];
     }
 
@@ -97,36 +165,120 @@ class OrganizationAffiliation
             : null;
     }
 
-    /** Supply Office decision on the organization position (separate from the identity decision). */
-    public static function decide(User $user, User $reviewer, bool $approve, ?string $reason): void
+    /** A membership's authorization: authorized | expired | not_authorized (revoked) | not_applicable (plain member). */
+    public static function membershipStatus(StudentOrganizationMember $membership, ?Carbon $today = null): string
     {
-        $file = DB::transaction(function () use ($user, $reviewer, $approve, $reason): ?string {
+        if (self::authorizationColumns() && $membership->revoked_at) {
+            return 'not_authorized';
+        }
+        if (! $membership->is_active || ! $membership->can_submit_requests) {
+            return 'not_applicable';
+        }
+        if (self::authorizationColumns() && $membership->authorized_until
+            && Carbon::parse($membership->authorized_until)->endOfDay()->lt($today ?? now())) {
+            return 'expired';
+        }
+
+        return 'authorized';
+    }
+
+    /** The student's overall Organization Authorization status. */
+    public static function status(User $user): string
+    {
+        $stored = $user->org_affiliation_status ?? null;
+        if ($stored === 'pending') {
+            return 'pending';
+        }
+        $memberships = $user->organizationMemberships()->get();
+        $statuses = $memberships->map(fn (StudentOrganizationMember $m) => self::membershipStatus($m));
+        if ($statuses->contains('authorized')) {
+            return 'authorized';
+        }
+        if ($statuses->contains('expired')) {
+            return 'expired';
+        }
+        if (in_array($stored, ['not_authorized', 'rejected'], true) || $statuses->contains('not_authorized')) {
+            return 'not_authorized';
+        }
+
+        return 'not_applicable';
+    }
+
+    public static function statusLabel(string $status): string
+    {
+        return self::STATUS_LABELS[$status] ?? ucfirst(str_replace('_', ' ', $status));
+    }
+
+    /** Default end of an authorization: the end of the academic year on the evidence (July 31), else one year. */
+    public static function defaultValidUntil(?string $academicYear, ?Carbon $today = null): Carbon
+    {
+        $today ??= now();
+        if ($academicYear && preg_match('/^(\d{4})-(\d{4})$/', $academicYear, $m)) {
+            return Carbon::create((int) $m[2], 7, 31, 0, 0, 0, config('app.timezone'));
+        }
+        $start = $today->month >= 8 ? $today->year : $today->year - 1;
+
+        return Carbon::create($start + 1, 7, 31, 0, 0, 0, config('app.timezone'));
+    }
+
+    /** May this person ask for organization authorization (a student, verified or awaiting verification as a student)? */
+    public static function isStudentApplicant(User $user): bool
+    {
+        return $user->role === 'requestor'
+            && ($user->isStudent() || ($user->claimed_requestor_type ?? null) === 'student');
+    }
+
+    /** The designated authority's decision on a pending request. */
+    public static function decide(User $user, User $authority, bool $approve, ?string $reason, ?Carbon $validUntil = null): void
+    {
+        if (! self::canAuthorize($authority)) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('Only the designated organization authority can decide organization authorizations.');
+        }
+        if ((int) $authority->id === (int) $user->id) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('You cannot decide your own organization authorization.');
+        }
+        $file = DB::transaction(function () use ($user, $authority, $approve, $reason, $validUntil): ?string {
             $locked = User::query()->lockForUpdate()->findOrFail($user->id);
             if ($locked->org_affiliation_status !== 'pending') {
-                throw ValidationException::withMessages(['organization' => 'This organization position was already reviewed.']);
+                throw ValidationException::withMessages(['organization' => 'This organization authorization was already decided.']);
+            }
+            if (! self::isStudentApplicant($locked) || ! $locked->claimed_student_organization_id) {
+                throw ValidationException::withMessages(['organization' => 'Only student accounts can be authorized to represent a student organization.']);
             }
             $file = $locked->org_affiliation_file;
             $organization = self::organizationName($locked) ?? 'the organization';
+            $position = $locked->org_affiliation_position ?: ($locked->position ?: 'Authorized Representative');
+            $until = $approve ? ($validUntil ?? self::defaultValidUntil($locked->org_affiliation_academic_year)) : null;
             $locked->forceFill([
-                'org_affiliation_status' => $approve ? 'verified' : 'rejected',
+                'org_affiliation_status' => $approve ? 'authorized' : 'not_authorized',
                 'org_affiliation_note' => $approve ? null : Str::limit(trim((string) $reason), 500, ''),
                 'org_affiliation_file' => null,
-                'org_affiliation_reviewed_by_id' => $reviewer->id,
+                'org_affiliation_reviewed_by_id' => $authority->id,
                 'org_affiliation_reviewed_at' => now(),
-            ])->save();
-            if ($approve && $locked->claimed_student_organization_id) {
-                StudentOrganizationMember::updateOrCreate(
-                    ['user_id' => $locked->id, 'student_organization_id' => $locked->claimed_student_organization_id],
-                    ['membership_role' => trim((string) $locked->position) ?: 'Officer', 'can_submit_requests' => true, 'is_active' => true],
-                );
+            ] + ($approve ? ['position' => $position] : []))->save();
+            if ($approve) {
+                // A new authorization replaces an outdated one for the same organization.
+                $membership = StudentOrganizationMember::firstOrNew(['user_id' => $locked->id, 'student_organization_id' => $locked->claimed_student_organization_id]);
+                $membership->forceFill([
+                    'membership_role' => $position,
+                    'can_submit_requests' => true,
+                    'is_active' => true,
+                ] + (self::authorizationColumns() ? [
+                    'authorized_until' => $until->toDateString(),
+                    'authorized_by_id' => $authority->id,
+                    'authorized_at' => now(),
+                    'revoked_at' => null,
+                    'revoked_by_id' => null,
+                    'revocation_reason' => null,
+                ] : []))->save();
             }
             AuditLog::create([
-                'actor_id' => $reviewer->id,
+                'actor_id' => $authority->id,
                 'target_user_id' => $locked->id,
-                'action' => $approve ? 'org_affiliation_verified' : 'org_affiliation_rejected',
-                'details' => ($approve ? 'Verified ' : 'Did not verify ') . ($locked->position ?: 'officer') . ' of ' . $organization
-                    . ' (' . (self::DOCUMENT_TYPES[$locked->org_affiliation_document_type] ?? 'document') . ', AY ' . $locked->org_affiliation_academic_year . ')'
-                    . ($approve ? '.' : ': ' . $locked->org_affiliation_note) . ' Document deleted.',
+                'action' => $approve ? 'org_authorization_granted' : 'org_authorization_denied',
+                'details' => ($approve ? 'Authorized as ' : 'Did not authorize as ') . $position . ' of ' . $organization
+                    . ($approve ? ' until ' . $until->format('M j, Y') . '.' : ': ' . $locked->org_affiliation_note)
+                    . ($file ? ' Evidence deleted.' : ''),
                 'old_values' => ['org_affiliation_status' => 'pending'],
                 'new_values' => ['org_affiliation_status' => $locked->org_affiliation_status],
             ]);
@@ -136,5 +288,36 @@ class OrganizationAffiliation
         if ($file) {
             Storage::disk('local')->delete($file);
         }
+    }
+
+    /** The designated authority revokes a representative authorization. */
+    public static function revoke(StudentOrganizationMember $membership, User $authority, string $reason): void
+    {
+        if (! self::canAuthorize($authority)) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('Only the designated organization authority can revoke organization authorizations.');
+        }
+        if ((int) $authority->id === (int) $membership->user_id) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('You cannot change your own organization authorization.');
+        }
+        DB::transaction(function () use ($membership, $authority, $reason): void {
+            $locked = StudentOrganizationMember::query()->lockForUpdate()->findOrFail($membership->id);
+            $locked->forceFill(['can_submit_requests' => false] + (self::authorizationColumns() ? [
+                'revoked_at' => now(),
+                'revoked_by_id' => $authority->id,
+                'revocation_reason' => Str::limit(trim($reason), 500, ''),
+            ] : []))->save();
+            $student = User::query()->lockForUpdate()->find($locked->user_id);
+            if ($student && $student->org_affiliation_status !== 'pending') {
+                $student->forceFill(['org_affiliation_status' => 'not_authorized', 'org_affiliation_note' => 'Revoked: ' . Str::limit(trim($reason), 480, '')])->save();
+            }
+            AuditLog::create([
+                'actor_id' => $authority->id,
+                'target_user_id' => $locked->user_id,
+                'action' => 'org_authorization_revoked',
+                'details' => 'Revoked the authorization to represent ' . (StudentOrganization::query()->whereKey($locked->student_organization_id)->value('name') ?? 'the organization') . ': ' . trim($reason),
+                'old_values' => ['can_submit_requests' => true],
+                'new_values' => ['can_submit_requests' => false],
+            ]);
+        });
     }
 }

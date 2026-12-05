@@ -229,6 +229,7 @@ class User extends Authenticatable implements CanResetPassword
     {
         return [
             'email_verified_at' => 'datetime',
+            'org_authority' => 'boolean',
             'otp_expires_at' => 'datetime',
             'otp_last_sent_at' => 'datetime',
             'notification_preferences' => 'array',
@@ -566,14 +567,32 @@ class User extends Authenticatable implements CanResetPassword
         return $this->hasMany(StudentOrganizationMember::class);
     }
 
+    /**
+     * Organizations this user may submit reservations for. FIX-02-DEC: the representative
+     * authorization must be active, unrevoked and unexpired; a plain membership or an
+     * adviser link gives no reservation privilege.
+     */
     public function studentOrganizations()
     {
-        return $this->belongsToMany(StudentOrganization::class, 'student_organization_members')
+        $relation = $this->belongsToMany(StudentOrganization::class, 'student_organization_members')
             ->wherePivot('is_active', true)
             ->wherePivot('can_submit_requests', true)
             ->where('student_organizations.is_active', true)
             ->withPivot('is_active', 'membership_role', 'can_submit_requests')
             ->withTimestamps();
+        if (\App\Support\OrganizationAffiliation::authorizationColumns()) {
+            $relation->whereNull('student_organization_members.revoked_at')
+                ->where(fn ($query) => $query->whereNull('student_organization_members.authorized_until')
+                    ->orWhereDate('student_organization_members.authorized_until', '>=', now()->toDateString()));
+        }
+
+        return $relation;
+    }
+
+    /** FIX-02-DEC: the institutionally designated organization authority. */
+    public function canAuthorizeOrganizations(): bool
+    {
+        return \App\Support\OrganizationAffiliation::canAuthorize($this);
     }
 
     public function college()

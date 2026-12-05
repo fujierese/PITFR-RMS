@@ -775,8 +775,11 @@ class RequestorController extends Controller
             'first_name' => ['nullable', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'suffix' => ['nullable', 'string', 'max:50'],
-            'contact_number' => ['nullable', 'string', 'max:255'],
+            'contact_number' => ['nullable', 'string', 'max:20', \App\Support\PhilippineMobile::rule()],
         ]);
+        if (array_key_exists('contact_number', $validated) && $validated['contact_number'] !== null) {
+            $validated['contact_number'] = \App\Support\PhilippineMobile::normalize($validated['contact_number']);
+        }
 
         if ($user->isStudent()) {
             $validated = array_merge($validated, $request->validate([

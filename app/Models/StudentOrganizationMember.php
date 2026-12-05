@@ -12,7 +12,18 @@ class StudentOrganizationMember extends Model
         'user_id', 'student_organization_id', 'membership_role', 'can_submit_requests', 'is_active',
     ];
 
-    protected $casts = ['is_active' => 'boolean', 'can_submit_requests' => 'boolean'];
+    protected $casts = [
+        'is_active' => 'boolean',
+        'can_submit_requests' => 'boolean',
+        'authorized_until' => 'date',
+        'authorized_at' => 'datetime',
+        'revoked_at' => 'datetime',
+    ];
+
+    public function authorizedBy()
+    {
+        return $this->belongsTo(User::class, 'authorized_by_id');
+    }
 
     public function user()
     {

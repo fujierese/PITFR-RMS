@@ -44,7 +44,7 @@
                     <p class="text-sm font-semibold text-slate-700">Palompon Institute of Technology</p>
                 </div>
                 <h1 class="text-2xl font-bold text-slate-900">Create an account</h1>
-                <p class="mt-1 text-sm text-slate-600">For PIT students, faculty, staff and outsiders. Fields marked <span class="reg-required">*</span> are required.</p>
+                <p class="mt-1 text-sm text-slate-600">One account per person, for PIT students, faculty, staff and outsiders. Fields marked <span class="reg-required">*</span> are required; the others are optional.</p>
 
                 @if($errors->any())
                     <div class="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{{ $errors->first() }}</div>
@@ -62,7 +62,7 @@
 
                     {{-- About you --}}
                     <div>
-                        <p class="reg-section-title">About you</p>
+                        <p class="reg-section-title">About You</p>
                         <div class="grid gap-4 sm:grid-cols-3">
                             <div>
                                 <label for="first_name" class="reg-label">First name <span class="reg-required" aria-hidden="true">*</span></label>
@@ -84,8 +84,10 @@
                                 @if($googleProfile)<input type="hidden" name="username" value="{{ $googleProfile['email'] }}">@endif
                             </div>
                             <div>
-                                <label for="contact_number" class="reg-label">Contact number <span class="reg-optional">(optional)</span></label>
-                                <input id="contact_number" type="text" name="contact_number" value="{{ old('contact_number') }}" autocomplete="tel" placeholder="09171234567" class="reg-input">
+                                <label for="contact_number" class="reg-label">Contact number <span class="reg-required" aria-hidden="true">*</span></label>
+                                <input id="contact_number" type="tel" name="contact_number" value="{{ old('contact_number') }}" required inputmode="tel" autocomplete="tel" maxlength="20" placeholder="09171234567" title="Philippine mobile number, e.g. 09171234567 or +63 917 123 4567" class="reg-input" aria-describedby="contact_number_hint">
+                                <p id="contact_number_hint" class="reg-hint">Philippine mobile number, e.g. 09171234567 or +63 917 123 4567.</p>
+                                @error('contact_number')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
                             </div>
                         </div>
                     </div>
@@ -100,9 +102,9 @@
                                 'outsider' => ['Outsider', 'Not from PIT'],
                             ];
                         @endphp
-                        {{-- Account type --}}
+                        {{-- Registration Type --}}
                         <fieldset class="reg-section">
-                            <legend class="reg-section-title">I am registering as <span class="reg-required" aria-hidden="true">*</span></legend>
+                            <legend class="reg-section-title">Registration Type <span class="reg-required" aria-hidden="true">*</span></legend>
                             <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
                                 @foreach($typeOptions as $value => $option)
                                     <label class="flex cursor-pointer flex-col rounded-xl border border-slate-300 px-3 py-2.5 text-sm transition hover:border-emerald-400 has-[:checked]:border-emerald-600 has-[:checked]:bg-emerald-50 has-[:checked]:ring-2 has-[:checked]:ring-emerald-100">
@@ -116,8 +118,9 @@
                             </div>
                         </fieldset>
 
-                        {{-- A.2: PIT members choose their College and Department from the directory. --}}
-                        <div id="college_department_section" class="grid gap-4 sm:grid-cols-2">
+                        {{-- PIT Affiliation Details: College and Department from the directory (A.2). --}}
+                        <div id="college_department_section" class="reg-section grid gap-4 sm:grid-cols-2">
+                            <p class="reg-section-title sm:col-span-2">PIT Affiliation Details</p>
                             <div>
                                 <label for="college_id" class="reg-label">College <span class="reg-required" aria-hidden="true">*</span></label>
                                 <select id="college_id" name="college_id" class="reg-input">
@@ -142,7 +145,8 @@
                     @endif
 
                     {{-- QA-10: guests give their office, department or organization and its type. --}}
-                    <div id="organization_section" class="space-y-4">
+                    <div id="organization_section" class="reg-section space-y-4">
+                        <p class="reg-section-title">Affiliation Details</p>
                         <div>
                             <label for="office_or_organization" class="reg-label">Office, department or organization <span class="reg-required" aria-hidden="true" data-organization-required>*</span></label>
                             <input id="office_or_organization" type="text" name="office_or_organization" value="{{ old('office_or_organization') }}" maxlength="191" list="organization_suggestions" autocomplete="organization" placeholder="Company, agency, school or group" class="reg-input">

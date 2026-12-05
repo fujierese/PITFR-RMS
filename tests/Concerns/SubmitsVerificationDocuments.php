@@ -18,6 +18,16 @@ trait SubmitsVerificationDocuments
         if ($uri === route('register.post') && ! array_key_exists('verification_id', $data)) {
             $data += self::verificationDocumentsFor(AccountVerificationDocuments::normalizeType($data['requestor_type'] ?? null));
         }
+        // FIX-02-DEC: a contact number is required and students answer the representative
+        // question; tests about other rules get valid defaults (the rules have their own tests).
+        if ($uri === route('register.post')) {
+            if (! array_key_exists('contact_number', $data)) {
+                $data['contact_number'] = '09171234567';
+            }
+            if (($data['requestor_type'] ?? null) === 'student' && ! array_key_exists('org_representative', $data)) {
+                $data['org_representative'] = 'no';
+            }
+        }
 
         return parent::post($uri, $data, $headers);
     }

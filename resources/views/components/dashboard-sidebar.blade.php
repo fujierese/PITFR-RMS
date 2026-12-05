@@ -502,7 +502,29 @@
         array_splice($navigation, $navigationIndex, 0, [$historyNavigationItem]);
     }
 
-    if ($currentRoute === 'requestor.index' && $activeTab === 'create') {
+    // FIX-02-DEC: the designated organization authority (any account the System Administrator flags).
+    if ($user && \App\Support\OrganizationAffiliation::enabled() && $user->canAuthorizeOrganizations()) {
+        $pendingOrgAuthorizations = \App\Models\User::query()->where('org_affiliation_status', 'pending')->count();
+        $orgItem = [
+            'key' => 'org-authorizations',
+            'label' => 'Organization Authorizations',
+            'route' => route('organization-authorizations.index'),
+            'route_name' => 'organization-authorizations.index',
+            'badge' => $pendingOrgAuthorizations > 0 ? $pendingOrgAuthorizations : null,
+            'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>',
+        ];
+        $settingsIndex = null;
+        foreach ($navigation as $navIndex => $navItem) {
+            if (($navItem['type'] ?? null) === 'section-header' && in_array($navItem['section'] ?? '', ['Account', 'Settings'], true)) {
+                $settingsIndex = $navIndex;
+            }
+        }
+        array_splice($navigation, $settingsIndex ?? count($navigation), 0, [$orgItem]);
+    }
+
+    if ($currentRoute === 'organization-authorizations.index') {
+        $activeKey = 'org-authorizations';
+    } elseif ($currentRoute === 'requestor.index' && $activeTab === 'create') {
         $activeKey = 'create-request';
     } elseif ($currentRoute === 'requestor.index' && $activeTab === 'requests') {
         $activeKey = 'my-requests';

@@ -123,6 +123,9 @@ Route::middleware(['auth', 'role:requestor'])->prefix('requestor')->group(functi
     Route::post('/settings/notifications', [RequestorController::class, 'updateNotificationPreferences'])->name('requestor.settings.notifications');
     Route::post('/settings/signature', [RequestorController::class, 'updateSignature'])->name('requestor.settings.signature');
     Route::post('/settings/verification', [\App\Http\Controllers\AccountVerificationController::class, 'submit'])->name('requestor.settings.verification');
+    // FIX-02-DEC: request organization authorization later, from the profile.
+    Route::post('/settings/organization-affiliation', [\App\Http\Controllers\OrganizationAuthorizationController::class, 'requestAffiliation'])->name('requestor.settings.organization-affiliation');
+    Route::post('/settings/organization-affiliation/withdraw', [\App\Http\Controllers\OrganizationAuthorizationController::class, 'withdraw'])->name('requestor.settings.organization-affiliation.withdraw');
     Route::get('/equipment/availability', [RequestorController::class, 'equipmentAvailability'])->name('equipment.availability');
 });
 
@@ -146,8 +149,6 @@ Route::middleware(['auth', 'role:admin,supply_office'])->prefix('supply-office')
     Route::get('/verifications', [\App\Http\Controllers\AccountVerificationController::class, 'index'])->name('supply-office.verifications');
     Route::get('/verifications/{user}/id', [\App\Http\Controllers\AccountVerificationController::class, 'file'])->name('supply-office.verifications.file');
     Route::get('/verifications/{user}/affiliation', [\App\Http\Controllers\AccountVerificationController::class, 'affiliationFile'])->name('supply-office.verifications.affiliation-file');
-    Route::get('/verifications/{user}/organization', [\App\Http\Controllers\AccountVerificationController::class, 'organizationFile'])->name('supply-office.verifications.organization-file');
-    Route::post('/verifications/{user}/organization', [\App\Http\Controllers\AccountVerificationController::class, 'decideOrganization'])->name('supply-office.verifications.organization');
     Route::post('/verifications/{user}', [\App\Http\Controllers\AccountVerificationController::class, 'decide'])->name('supply-office.verifications.decide');
     Route::post('/requests/availability-review', [SupplyOfficeController::class, 'reviewAvailability'])->name('supply-office.requests.availability-review');
     Route::post('/requests/{facilityRequest}/cancellation-review', [SupplyOfficeController::class, 'reviewCancellation'])->name('supply-office.requests.cancellation-review');
@@ -302,4 +303,12 @@ Route::middleware('auth')->group(function() {
     Route::post('/calendar/check-conflicts', [CalendarController::class, 'checkConflicts'])
         ->middleware('role:admin')
         ->name('calendar.check-conflicts');
+});
+
+// FIX-02-DEC: the institutionally designated organization authority (checked in the controller).
+Route::middleware(['auth'])->prefix('organization-authorizations')->group(function () {
+    Route::get('/', [\App\Http\Controllers\OrganizationAuthorizationController::class, 'index'])->name('organization-authorizations.index');
+    Route::get('/{user}/document', [\App\Http\Controllers\OrganizationAuthorizationController::class, 'document'])->name('organization-authorizations.document');
+    Route::post('/{user}/decide', [\App\Http\Controllers\OrganizationAuthorizationController::class, 'decide'])->name('organization-authorizations.decide');
+    Route::post('/memberships/{membership}/revoke', [\App\Http\Controllers\OrganizationAuthorizationController::class, 'revoke'])->name('organization-authorizations.revoke');
 });

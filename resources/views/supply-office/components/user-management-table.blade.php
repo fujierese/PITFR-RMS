@@ -234,9 +234,10 @@
                                                 @if($user->verification_document_period)
                                                     <div><dt class="inline text-slate-500">{{ ($user->claimed_requestor_type ?? '') === 'student' ? 'COR academic year and semester:' : 'Document date:' }}</dt> <dd class="inline text-slate-900">{{ $user->verification_document_period }}</dd></div>
                                                 @endif
-                                                @if(\App\Support\OrganizationAffiliation::enabled() && $user->org_affiliation_status)
-                                                    <div class="sm:col-span-2 mt-2 border-t border-slate-200 pt-2"><dt class="inline text-slate-500">Organization position:</dt> <dd class="inline font-medium text-slate-900">{{ \App\Support\OrganizationAffiliation::STATUS_LABELS[$user->org_affiliation_status] ?? $user->org_affiliation_status }}</dd></div>
-                                                    <div><dt class="inline text-slate-500">Organization:</dt> <dd class="inline text-slate-900">{{ \App\Support\OrganizationAffiliation::organizationName($user) ?? '—' }} · {{ $user->position ?? '—' }}</dd></div>
+                                                @if(\App\Support\OrganizationAffiliation::enabled() && \App\Support\OrganizationAffiliation::isStudentApplicant($user))
+                                                    @php $userOrgStatus = \App\Support\OrganizationAffiliation::status($user); @endphp
+                                                    <div class="sm:col-span-2 mt-2 border-t border-slate-200 pt-2"><dt class="inline text-slate-500">Organization Authorization:</dt> <dd class="inline font-medium text-slate-900">{{ \App\Support\OrganizationAffiliation::statusLabel($userOrgStatus) }}</dd></div>
+                                                    <div><dt class="inline text-slate-500">Organization:</dt> <dd class="inline text-slate-900">{{ \App\Support\OrganizationAffiliation::organizationName($user) ?? '—' }} · {{ $user->org_affiliation_position ?? $user->position ?? '—' }}</dd></div>
                                                     <div><dt class="inline text-slate-500">Proof:</dt> <dd class="inline text-slate-900">{{ \App\Support\OrganizationAffiliation::DOCUMENT_TYPES[$user->org_affiliation_document_type] ?? '—' }}{{ $user->org_affiliation_academic_year ? ' · AY ' . $user->org_affiliation_academic_year : '' }}</dd></div>
                                                 @endif
                                             </dl>
@@ -259,6 +260,14 @@
                                                 <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $user->is_active ?? true)) class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
                                                 <span><span class="block">Allow this account to sign in</span><span class="mt-0.5 block text-xs font-normal text-slate-500">Turn this off to deactivate the account.</span></span>
                                             </label>
+                                            @if(auth()->user()->isSystemAdmin() && \App\Support\OrganizationAffiliation::authorizationColumns() && $user->role !== 'requestor')
+                                                {{-- FIX-02-DEC: the institutionally designated organization authority. --}}
+                                                <label data-edit-field="org-authority" class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-medium text-slate-700 sm:col-span-2">
+                                                    <input type="hidden" name="org_authority" value="0">
+                                                    <input type="checkbox" name="org_authority" value="1" @checked(old('org_authority', $user->org_authority ?? false)) class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                                    <span><span class="block">Organization Authorization Authority</span><span class="mt-0.5 block text-xs font-normal text-slate-500">Can authorize, deny and revoke student organization representatives. System Administrators always can.</span></span>
+                                                </label>
+                                            @endif
                                         </div>
                                     </section>
 

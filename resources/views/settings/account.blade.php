@@ -3,6 +3,8 @@
     $showSignature = $showSignature ?? false;
     // D4: requestors see their verification status and can upload an ID.
     $showVerification = $user->role === 'requestor' && \App\Models\User::verificationEnabled();
+    // FIX-02-DEC: students (verified or awaiting verification) manage organization affiliation here.
+    $showOrgAffiliation = \App\Support\OrganizationAffiliation::enabled() && \App\Support\OrganizationAffiliation::isStudentApplicant($user);
     $showOrganization = $showOrganization ?? false;
     $isAdmin = $isAdmin ?? false;
     $preferences = $user->notification_preferences ?? ['request_updates' => true, 'security_alerts' => true];
@@ -45,6 +47,9 @@
             <a href="#notifications" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">Notifications</a>
             @if($showVerification)
                 <a href="#verification" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">Verification</a>
+            @endif
+            @if($showOrgAffiliation)
+                <a href="#organization-affiliation" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">Organization</a>
             @endif
             @if($showSignature)
                 <a href="#signature" class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">E-signature</a>
@@ -256,6 +261,10 @@
                         </script>
                     @endif
                 </section>
+            @endif
+
+            @if($showOrgAffiliation)
+                @include('settings.partials.organization-affiliation')
             @endif
 
             <section id="notifications" class="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">

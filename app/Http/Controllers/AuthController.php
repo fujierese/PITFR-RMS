@@ -330,11 +330,13 @@ class AuthController extends Controller
                     && Department::query()->exists()),
                 'nullable', 'integer', 'exists:departments,id',
             ],
-            'contact_number' => ['nullable', 'string', 'max:50'],
+            // FIX-02-DEC: required for every category, Philippine mobile format.
+            'contact_number' => ['required', 'string', 'max:20', \App\Support\PhilippineMobile::rule()],
             // D4: claimed category; its documents are validated below.
             'requestor_type' => ['nullable', 'string', 'max:30'],
         ], [
             'username.unique' => 'Unable to complete registration with the provided details.',
+            'contact_number.required' => 'Enter your mobile number.',
             'school_id_number.regex' => 'Student ID must be in format: 23-0098-635 (2 digits - 4 digits - 3 digits)',
             'college_id.required' => 'Choose your college.',
             'department_id.required' => 'Choose your department.',
@@ -370,7 +372,8 @@ class AuthController extends Controller
                 'faculty_id' => [Rule::requiredIf($claimedType === 'faculty'), 'nullable', 'string', 'max:50', Rule::unique('users', 'faculty_id')],
                 'staff_id' => ['nullable', 'string', 'max:50'],
                 'position' => ['nullable', 'string', 'max:100'],
-                'student_organization_id' => ['nullable', 'integer', Rule::exists('student_organizations', 'id')],
+                // FIX-02-DEC: a student says whether they register as an organization representative.
+                'org_representative' => [Rule::requiredIf($claimedType === 'student' && \App\Support\OrganizationAffiliation::enabled()), 'nullable', 'in:yes,no'],
                 'faculty_adviser' => ['nullable', 'in:yes,no'],
                 'adviser_organization_id' => [
                     Rule::requiredIf(fn (): bool => $claimedType === 'faculty' && $request->input('faculty_adviser') === 'yes'),
@@ -381,27 +384,31 @@ class AuthController extends Controller
                 'faculty_id.required' => 'Enter your Faculty ID.',
                 'faculty_id.unique' => 'This Faculty ID is already registered.',
                 'adviser_organization_id.required' => 'Choose the student organization you advise.',
+                'org_representative.required' => 'Say whether you are registering as a representative of a student organization.',
             ]);
             $orgFields = \App\Support\OrganizationAffiliation::enabled();
-            $orgClaim = $orgFields && $claimedType === 'student'
-                && \App\Support\OrganizationAffiliation::claimsPosition($details['student_organization_id'] ?? null, $details['position'] ?? null);
+            // FIX-02-DEC: only a student who answers YES gives organization details; they are
+            // validated on the server whatever the form showed. NO clears them.
+            $orgClaim = $orgFields && $claimedType === 'student' && ($details['org_representative'] ?? 'no') === 'yes';
             if ($orgClaim) {
                 $request->validate(\App\Support\OrganizationAffiliation::rules(), \App\Support\OrganizationAffiliation::messages());
             }
             $memberDetails = [
                 'school_id_number' => $claimedType === 'student' ? trim((string) ($details['school_id_number'] ?? '')) ?: null : null,
                 'faculty_id' => $claimedType === 'faculty' ? trim((string) ($details['faculty_id'] ?? '')) ?: null : null,
-                'position' => trim((string) ($details['position'] ?? '')) ?: null,
+                // A student's only position is the one in their organization (set below).
+                'position' => $claimedType === 'student' ? null : (trim((string) ($details['position'] ?? '')) ?: null),
             ];
             if ($orgFields) {
                 $adviser = $claimedType === 'faculty' && ($details['faculty_adviser'] ?? 'no') === 'yes';
                 $memberDetails += [
                     'staff_id' => $claimedType === 'staff' ? trim((string) ($details['staff_id'] ?? '')) ?: null : null,
                     'claimed_faculty_adviser' => $adviser,
-                    'claimed_student_organization_id' => $claimedType === 'student'
-                        ? ($details['student_organization_id'] ?? null)
-                        : ($adviser ? ($details['adviser_organization_id'] ?? null) : null),
+                    'claimed_student_organization_id' => $adviser ? ($details['adviser_organization_id'] ?? null) : null,
                 ];
+                if ($claimedType === 'student' && ! $orgClaim) {
+                    $memberDetails = \App\Support\OrganizationAffiliation::notApplicableColumns() + $memberDetails;
+                }
             }
         }
 
@@ -438,8 +445,11 @@ class AuthController extends Controller
         if ($orgClaim) {
             // FIX-07: the officer proof is reviewed separately from identity.
             $orgColumns = \App\Support\OrganizationAffiliation::storeClaim($request);
-            $documents['files'][] = $orgColumns['org_affiliation_file'];
-            $memberDetails += $orgColumns;
+            if ($orgColumns['org_affiliation_file']) {
+                $documents['files'][] = $orgColumns['org_affiliation_file'];
+            }
+            // The requested position is shown with the request; privileges wait for authorization.
+            $memberDetails = $orgColumns + ['position' => $orgColumns['org_affiliation_position']] + $memberDetails;
         }
 
         try {
@@ -456,7 +466,7 @@ class AuthController extends Controller
                 'organization_type' => ($data['organization_type'] ?? null) === 'Other' && filled($data['organization_type_other'] ?? null)
                     ? 'Other: ' . trim($data['organization_type_other'])
                     : ($data['organization_type'] ?? null),
-                'contact_number' => $data['contact_number'] ?? null,
+                'contact_number' => \App\Support\PhilippineMobile::normalize($data['contact_number'] ?? null),
                 'department' => $departmentName,
                 'college_id' => $data['college_id'] ?? null,
                 'department_id' => $data['department_id'] ?? null,

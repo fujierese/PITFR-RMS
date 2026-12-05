@@ -39,7 +39,7 @@ class RegistrationFormTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Create an account')
-            ->assertSee('I am registering as')
+            ->assertSee('Registration Type')
             ->assertSee('Identity and Affiliation Verification')
             // D7: office/organization is a separate display field with suggestions.
             ->assertSee('organization_suggestions', false)
@@ -1141,7 +1141,7 @@ class RegistrationFormTest extends TestCase
     {
         // Part 3: label change only; the account type value stays "outsider".
         $this->get(route('register'))->assertOk()
-            ->assertSee('For PIT students, faculty, staff and outsiders.')
+            ->assertSee('One account per person, for PIT students, faculty, staff and outsiders.')
             ->assertSee('value="outsider"', false)
             ->assertSee('Not from PIT')
             ->assertDontSee('staff and guests')

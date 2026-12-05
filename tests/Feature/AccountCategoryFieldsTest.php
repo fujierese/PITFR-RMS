@@ -68,7 +68,7 @@ class AccountCategoryFieldsTest extends TestCase
     public function test_registration_shows_the_category_fields(): void
     {
         $this->get(route('register'))->assertOk()
-            ->assertSee('PIT details')->assertSee('name="school_id_number"', false)->assertSee('name="faculty_id"', false)
+            ->assertSee('PIT Affiliation Details')->assertSee('name="school_id_number"', false)->assertSee('name="faculty_id"', false)
             ->assertSee('name="staff_id"', false)->assertSee('Position or Title')->assertSee('Student Organization')
             ->assertSee('Advises a Student Organization?')->assertSee('Computer Society');
     }
@@ -76,18 +76,18 @@ class AccountCategoryFieldsTest extends TestCase
     public function test_a_student_officer_needs_separate_proof_and_a_separate_decision(): void
     {
         $email = 'officer@example.com';
-        $this->post(route('register.post'), $this->base($email, $this->student(['student_organization_id' => $this->org->id, 'position' => 'President'])))
+        $this->post(route('register.post'), $this->base($email, $this->student(['org_representative' => 'yes', 'student_organization_id' => $this->org->id, 'org_position' => 'President'])))
             ->assertSessionHasErrors('org_affiliation_document');
 
         $this->post(route('register.post'), $this->base($email, $this->student([
-            'student_organization_id' => $this->org->id, 'position' => 'President',
+            'org_representative' => 'yes', 'student_organization_id' => $this->org->id, 'org_position' => 'President',
             'org_affiliation_document_type' => 'officer_roster', 'org_affiliation_document' => $this->pdf('roster.pdf'),
             'org_affiliation_academic_year' => AccountVerificationDocuments::academicYears()[0],
         ])))->assertSessionHasNoErrors();
 
         $user = User::where('username', $email)->firstOrFail();
         $this->assertSame('23-0098-635', $user->school_id_number);
-        $this->assertSame('President', $user->position);
+        $this->assertSame('President', $user->org_affiliation_position);
         $this->assertSame($this->org->id, (int) $user->claimed_student_organization_id);
         $this->assertSame('pending', $user->org_affiliation_status);
         $orgFile = $user->org_affiliation_file;
@@ -99,33 +99,39 @@ class AccountCategoryFieldsTest extends TestCase
         $this->assertSame('pending', $user->fresh()->org_affiliation_status);
         $this->assertFalse(StudentOrganizationMember::where('user_id', $user->id)->where('can_submit_requests', true)->exists());
 
-        // The Supply Office reviews the position on its own.
-        $this->actingAs($this->supply)->get(route('supply-office.verifications'))->assertOk()
-            ->assertSee('Student organization positions')->assertSee('Computer Society')->assertSee('President');
-        $this->actingAs($user)->get(route('supply-office.verifications.organization-file', $user))->assertForbidden();
-        $this->actingAs($this->supply)->post(route('supply-office.verifications.organization', $user), ['decision' => 'reject'])->assertSessionHasErrors('reason');
-        $this->actingAs($this->supply)->post(route('supply-office.verifications.organization', $user), ['decision' => 'verify'])->assertSessionHasNoErrors();
+        // FIX-02-DEC: the Supply Office is not the organization authority.
+        $this->actingAs($this->supply)->get(route('organization-authorizations.index'))->assertForbidden();
+        $this->actingAs($this->supply)->post(route('organization-authorizations.decide', $user), ['decision' => 'authorize', 'valid_until' => now()->addMonths(6)->toDateString()])->assertForbidden();
+        $this->actingAs($user)->get(route('organization-authorizations.document', $user))->assertForbidden();
+
+        $authority = User::factory()->create(['role' => 'custodian']);
+        $authority->forceFill(['org_authority' => true])->save();
+        $this->actingAs($authority)->get(route('organization-authorizations.index'))->assertOk()
+            ->assertSee('Computer Society')->assertSee('President');
+        $this->actingAs($authority)->post(route('organization-authorizations.decide', $user), ['decision' => 'deny'])->assertSessionHasErrors('reason');
+        $this->actingAs($authority)->post(route('organization-authorizations.decide', $user), ['decision' => 'authorize', 'valid_until' => now()->addMonths(6)->toDateString()])->assertSessionHasNoErrors();
 
         $user->refresh();
-        $this->assertSame('verified', $user->org_affiliation_status);
+        $this->assertSame('authorized', $user->org_affiliation_status);
         $this->assertNull($user->org_affiliation_file);
         Storage::disk('local')->assertMissing($orgFile);
         $membership = StudentOrganizationMember::where('user_id', $user->id)->firstOrFail();
         $this->assertSame('President', $membership->membership_role);
         $this->assertTrue($membership->can_submit_requests);
-        $this->assertDatabaseHas('audit_logs', ['target_user_id' => $user->id, 'action' => 'org_affiliation_verified']);
+        $this->assertDatabaseHas('audit_logs', ['target_user_id' => $user->id, 'action' => 'org_authorization_granted']);
     }
 
-    public function test_a_plain_member_needs_no_extra_proof_and_is_not_a_representative(): void
+    public function test_a_student_who_is_not_a_representative_gets_no_organization_link(): void
     {
-        $this->post(route('register.post'), $this->base('member@example.com', $this->student(['student_organization_id' => $this->org->id, 'position' => 'Member'])))
-            ->assertSessionHasNoErrors();
+        $this->post(route('register.post'), $this->base('member@example.com', $this->student([
+            'org_representative' => 'no', 'student_organization_id' => $this->org->id, 'org_position' => 'President',
+        ])))->assertSessionHasNoErrors();
         $user = User::where('username', 'member@example.com')->firstOrFail();
-        $this->assertNull($user->org_affiliation_status);
+        $this->assertSame('not_applicable', $user->org_affiliation_status);
+        $this->assertNull($user->claimed_student_organization_id);
 
         $this->approveIdentity($user, 'student');
-        $membership = StudentOrganizationMember::where('user_id', $user->id)->firstOrFail();
-        $this->assertFalse($membership->can_submit_requests);
+        $this->assertFalse(StudentOrganizationMember::where('user_id', $user->id)->exists());
     }
 
     public function test_faculty_adviser_and_staff_details_are_saved(): void

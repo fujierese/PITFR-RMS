@@ -112,45 +112,13 @@
             @endforelse
         </section>
 
-        @if (($organizationPending ?? collect())->isNotEmpty())
-            {{-- FIX-07: organization position, reviewed separately from identity. --}}
-            <section class="rounded-lg bg-white p-6 shadow-md" data-org-affiliation-queue>
-                <h2 class="text-lg font-semibold text-gray-800">Student organization positions ({{ $organizationPending->count() }})</h2>
-                <p class="mt-1 text-sm text-gray-600">A verified identity and COR do not prove an officer position. Check that the document names the student, the organization, the position and the academic year.</p>
-                @foreach ($organizationPending as $account)
-                    <article class="mt-4 grid gap-4 rounded-xl border border-gray-200 p-4 lg:grid-cols-[1fr_320px]">
-                        <div class="space-y-3 text-sm">
-                            <dl class="grid grid-cols-[150px_1fr] gap-x-3 gap-y-1">
-                                <dt class="text-gray-500">Student</dt><dd class="font-semibold text-gray-900">{{ $account->name }}</dd>
-                                <dt class="text-gray-500">Identity</dt><dd>{{ $account->verificationStatusLabel() }}</dd>
-                                <dt class="text-gray-500">Organization</dt><dd>{{ \App\Support\OrganizationAffiliation::organizationName($account) ?? '—' }}</dd>
-                                <dt class="text-gray-500">Position</dt><dd>{{ $account->position ?? '—' }}</dd>
-                                <dt class="text-gray-500">Document</dt><dd>{{ \App\Support\OrganizationAffiliation::DOCUMENT_TYPES[$account->org_affiliation_document_type] ?? '—' }}</dd>
-                                <dt class="text-gray-500">Academic year</dt><dd>{{ $account->org_affiliation_academic_year ?? '—' }}</dd>
-                            </dl>
-                            <div class="flex flex-wrap gap-2">
-                                <form method="POST" action="{{ route('supply-office.verifications.organization', $account) }}">
-                                    @csrf
-                                    <input type="hidden" name="decision" value="verify">
-                                    <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Verify Position</button>
-                                </form>
-                                <form method="POST" action="{{ route('supply-office.verifications.organization', $account) }}" class="flex flex-1 flex-wrap gap-2">
-                                    @csrf
-                                    <input type="hidden" name="decision" value="reject">
-                                    <input name="reason" required maxlength="500" placeholder="Reason (shown to the student)" class="min-w-[200px] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm">
-                                    <button type="submit" class="rounded-lg border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 hover:bg-red-50">Do Not Verify</button>
-                                </form>
-                            </div>
-                        </div>
-                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-2">
-                            @if ($account->org_affiliation_file)
-                                <a href="{{ route('supply-office.verifications.organization-file', $account) }}" target="_blank" rel="noopener" class="block p-6 text-center text-sm font-semibold text-blue-700 hover:underline">Open the organization document</a>
-                            @else
-                                <p class="p-6 text-center text-sm text-gray-500">No file found.</p>
-                            @endif
-                        </div>
-                    </article>
-                @endforeach
+        @if (($organizationPendingCount ?? 0) > 0)
+            {{-- FIX-02-DEC: organization authorization is a separate process with its own authority. --}}
+            <section class="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900" data-org-authorization-note>
+                {{ $organizationPendingCount }} student organization {{ \Illuminate\Support\Str::plural('authorization', $organizationPendingCount) }} {{ $organizationPendingCount === 1 ? 'is' : 'are' }} waiting for the designated organization authority. Account verification here covers identity and PIT affiliation only.
+                @if (auth()->user()->canAuthorizeOrganizations())
+                    <a href="{{ route('organization-authorizations.index') }}" class="ml-1 font-semibold underline">Open Organization Authorizations</a>
+                @endif
             </section>
         @endif
 

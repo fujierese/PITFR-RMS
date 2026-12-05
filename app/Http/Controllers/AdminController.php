@@ -176,10 +176,15 @@ class AdminController extends Controller
         $student = User::findOrFail($validated['user_id']);
         abort_unless($student->isStudent(), 422, 'Only Student accounts may be organization members.');
 
-        StudentOrganizationMember::updateOrCreate(
-            ['user_id' => $student->id, 'student_organization_id' => $organization->id],
-            ['membership_role' => $validated['membership_role'], 'can_submit_requests' => $request->boolean('can_submit_requests'), 'is_active' => true],
-        );
+        // FIX-02-DEC: reservation rights come only from the designated organization authority.
+        $membership = StudentOrganizationMember::firstOrNew(['user_id' => $student->id, 'student_organization_id' => $organization->id]);
+        $membership->fill(['membership_role' => $validated['membership_role'], 'is_active' => true]);
+        if (\App\Support\OrganizationAffiliation::canAuthorize(Auth::user())) {
+            $membership->can_submit_requests = $request->boolean('can_submit_requests');
+        } elseif (! $membership->exists) {
+            $membership->can_submit_requests = false;
+        }
+        $membership->save();
 
         return back()->with('success', 'Organization membership saved.');
     }
@@ -193,7 +198,10 @@ class AdminController extends Controller
         ]);
         $membership->update([
             'membership_role' => $validated['membership_role'],
-            'can_submit_requests' => $request->boolean('can_submit_requests'),
+            // FIX-02-DEC: only the designated organization authority changes reservation rights.
+            'can_submit_requests' => \App\Support\OrganizationAffiliation::canAuthorize(Auth::user())
+                ? $request->boolean('can_submit_requests')
+                : $membership->can_submit_requests,
             'is_active' => $validated['is_active'],
         ]);
 
@@ -461,7 +469,8 @@ class AdminController extends Controller
             if ($isStudent && $studentOrganizationId) {
                 StudentOrganizationMember::updateOrCreate(
                     ['user_id' => $createdUser->id, 'student_organization_id' => $studentOrganizationId],
-                    ['membership_role' => 'Member', 'can_submit_requests' => true, 'is_active' => true],
+                    // FIX-02-DEC: reservation rights only when the creator is the organization authority.
+                    ['membership_role' => 'Member', 'can_submit_requests' => \App\Support\OrganizationAffiliation::canAuthorize($actor), 'is_active' => true],
                 );
             }
 
@@ -540,6 +549,7 @@ class AdminController extends Controller
             'student_organization_id' => ['nullable', 'integer', 'exists:student_organizations,id'],
             'office_or_organization' => ['nullable', 'string', 'max:255'],
             'contact_number' => ['nullable', 'string', 'max:255'],
+            'org_authority' => ['sometimes', 'boolean'],
         ]);
 
         $previousRole = $user->role;
@@ -675,10 +685,18 @@ class AdminController extends Controller
             }
 
             if ($user->isStudent() && !empty($validated['student_organization_id'])) {
-                StudentOrganizationMember::updateOrCreate(
-                    ['user_id' => $user->id, 'student_organization_id' => $validated['student_organization_id']],
-                    ['membership_role' => 'Member', 'can_submit_requests' => true, 'is_active' => true],
-                );
+                // FIX-02-DEC: saving the form does not re-grant a revoked or expired authorization;
+                // a new link gets reservation rights only from the organization authority.
+                $membership = StudentOrganizationMember::firstOrNew(['user_id' => $user->id, 'student_organization_id' => $validated['student_organization_id']]);
+                if (! $membership->exists) {
+                    $membership->forceFill(['membership_role' => 'Member', 'can_submit_requests' => \App\Support\OrganizationAffiliation::canAuthorize($currentUser)]);
+                }
+                $membership->is_active = true;
+                $membership->save();
+            }
+            // FIX-02-DEC: the System Administrator designates the organization authority.
+            if ($currentUser->isSystemAdmin() && \App\Support\OrganizationAffiliation::authorizationColumns() && array_key_exists('org_authority', $validated)) {
+                $user->forceFill(['org_authority' => (bool) $validated['org_authority']])->save();
             }
 
             if ($user->isFaculty() && $facultyAdviser && $selectedOrganizationId > 0) {

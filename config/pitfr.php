@@ -2,6 +2,9 @@
 
 return [
     'final_approver_username' => env('PITFR_FINAL_APPROVER_USERNAME', 'asala@gmail.com'),
+    // FIX-02-DEC: institution policy - proof of the organization position is required with an
+    // organization authorization request.
+    'org_authorization_evidence_required' => (bool) env('PITFR_ORG_AUTHORIZATION_EVIDENCE_REQUIRED', true),
     // D4: email domains that verify a student, faculty or staff account automatically.
     // FIX-06: one definition of a whole-day reservation's hours (8:00 AM - 5:00 PM).
     'whole_day_start' => '08:00',
