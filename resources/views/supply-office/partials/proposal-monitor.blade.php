@@ -27,7 +27,7 @@
                     @foreach($proposalAttention as $row)
                         <li class="flex items-center justify-between gap-3 py-2">
                             <span><span class="font-semibold text-slate-900">{{ $row['request']->control_number }}</span> · {{ \Illuminate\Support\Str::limit($row['request']->name_of_activity, 40) }}</span>
-                            <a href="{{ route('request.show', $row['request']->id) }}#activity-proposal" class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {{ $row['compliance'] === 'overdue' ? 'bg-rose-100 text-rose-800' : 'bg-sky-100 text-sky-800' }}">{{ $row['compliance'] === 'overdue' ? 'Overdue' : 'Verify' }}</a>
+                            <a href="{{ \App\Support\BackNavigation::detailsUrl($row['request']->id) }}#activity-proposal" class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {{ $row['compliance'] === 'overdue' ? 'bg-rose-100 text-rose-800' : 'bg-sky-100 text-sky-800' }}">{{ $row['compliance'] === 'overdue' ? 'Overdue' : 'Verify' }}</a>
                         </li>
                     @endforeach
                 </ul>

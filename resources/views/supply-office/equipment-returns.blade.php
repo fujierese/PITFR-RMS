@@ -42,7 +42,7 @@
                     <div class="mt-4 space-y-3">
                         @forelse($section['items'] as $request)
                             <div class="group rounded-xl border border-slate-200 bg-white p-3 transition hover:border-sky-300 hover:bg-sky-50 focus-within:ring-2 focus-within:ring-sky-500">
-                                <a href="{{ route('request.show', $request->id) }}" class="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600" aria-label="Open Request Details for {{ $request->control_number }}">
+                                <a href="{{ \App\Support\BackNavigation::detailsUrl($request->id) }}" class="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-600" aria-label="Open Request Details for {{ $request->control_number }}">
                                 <div class="flex items-start justify-between gap-2">
                                     <div>
                                         <p class="font-semibold text-slate-900">{{ $request->control_number }}</p>

@@ -2295,6 +2295,8 @@ class RequestorController extends Controller
 
         return view('requestor.show', [
             'request'                 => $request,
+            // FIX-001-DEC11: Back returns to the validated listing page the user came from.
+            'backNavigation'          => \App\Support\BackNavigation::resolve(request(), (int) $request->id, $viewer),
             'scheduleChangeReason'    => $scheduleChangeReason,
             'pendingRevision'         => $pendingRevision,
             'pendingRevisionVenueChecks' => $pendingRevisionVenueChecks,

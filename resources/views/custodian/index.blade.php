@@ -65,7 +65,7 @@
                         $statusField = $custodianType . '_status';
                         $displayStatus = $custodianType === 'equipment' ? ($req->custodian_status ?? 'pending') : $req->$statusField;
                     @endphp
-                    <tr class="cursor-pointer transition hover:bg-slate-50 focus:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500" data-request-row data-request-url="{{ route('request.show', $req->id) }}" data-status="{{ $displayStatus }}" role="link" tabindex="0" aria-label="Open request details for {{ $req->control_number }}">
+                    <tr class="cursor-pointer transition hover:bg-slate-50 focus:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500" data-request-row data-request-url="{{ \App\Support\BackNavigation::detailsUrl($req->id) }}" data-status="{{ $displayStatus }}" role="link" tabindex="0" aria-label="Open request details for {{ $req->control_number }}">
                         <td class="px-4 py-4 font-medium text-slate-900">{{ $req->control_number }}</td>
                         <td class="px-4 py-4 text-slate-800">
                             <p class="font-medium">{{ $req->name_of_activity ?? '—' }}</p>
@@ -92,7 +92,7 @@
                             @endif
                         </td>
                         <td class="px-4 py-4 whitespace-nowrap">
-                            <a href="{{ route('request.show', $req->id) }}" class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100" aria-label="Review request {{ $req->control_number }}">Review</a>
+                            <a href="{{ \App\Support\BackNavigation::detailsUrl($req->id) }}" class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100" aria-label="Review request {{ $req->control_number }}">Review</a>
                         </td>
                     </tr>
                 @empty

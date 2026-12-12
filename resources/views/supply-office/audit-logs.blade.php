@@ -86,7 +86,7 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                                     @if($log->facilityRequest)
-                                        <a href="{{ route('request.show', $log->facilityRequest->id) }}" class="text-blue-600 hover:text-blue-800">
+                                        <a href="{{ \App\Support\BackNavigation::detailsUrl($log->facilityRequest->id) }}" class="text-blue-600 hover:text-blue-800">
                                             {{ $log->facilityRequest->control_number }}
                                         </a>
                                         @if($log->request_version)

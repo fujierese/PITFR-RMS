@@ -146,7 +146,7 @@
             <h2 class="mt-2 text-xl font-semibold text-slate-900">Your request was submitted as {{ $recentSubmission['control_number'] }}.</h2>
             <p class="mt-2 text-sm text-slate-700">It was saved once and is now waiting for review. Going back to the form does not send it again.</p>
             <div class="mt-5 flex flex-col gap-3 sm:flex-row">
-                <a href="{{ route('request.show', $recentSubmission['id']) }}" class="inline-flex items-center justify-center rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700">View {{ $recentSubmission['control_number'] }}</a>
+                <a href="{{ \App\Support\BackNavigation::detailsUrl($recentSubmission['id']) }}" class="inline-flex items-center justify-center rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700">View {{ $recentSubmission['control_number'] }}</a>
                 <a href="{{ route('requestor.index', ['tab' => 'create', 'new_request' => 1]) }}" class="inline-flex items-center justify-center rounded-2xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">Start a new request</a>
             </div>
         </section>
@@ -286,7 +286,7 @@
                                             default => 0,
                                         };
                                     @endphp
-                                    <tr class="cursor-pointer transition hover:bg-slate-50 focus:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500" data-request-url="{{ route('request.show', $requestItem->id) }}" role="link" tabindex="0" aria-label="Open request details for {{ $requestItem->control_number ?? 'request' }}">
+                                    <tr class="cursor-pointer transition hover:bg-slate-50 focus:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-emerald-500" data-request-url="{{ \App\Support\BackNavigation::detailsUrl($requestItem->id) }}" role="link" tabindex="0" aria-label="Open request details for {{ $requestItem->control_number ?? 'request' }}">
                                         <td class="px-5 py-4 align-top">
                                             <div class="text-xs font-semibold text-slate-500">{{ $requestItem->control_number ?? '-' }}</div>
                                             <div class="mt-1 font-semibold text-slate-900">{{ $requestItem->name_of_activity ?? '-' }}</div>
@@ -360,7 +360,7 @@
                                 && $requestItem->cancellation_status !== 'pending'
                                 && $requestItem->start_date?->toDateString() > now()->toDateString();
                         @endphp
-                        <div class="cursor-pointer rounded-[24px] border border-slate-200 bg-slate-50 p-4 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50/40 focus:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500" data-request-url="{{ route('request.show', $requestItem->id) }}" role="link" tabindex="0" aria-label="Open request details for {{ $requestItem->control_number ?? 'request' }}">
+                        <div class="cursor-pointer rounded-[24px] border border-slate-200 bg-slate-50 p-4 shadow-sm transition hover:border-emerald-300 hover:bg-emerald-50/40 focus:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500" data-request-url="{{ \App\Support\BackNavigation::detailsUrl($requestItem->id) }}" role="link" tabindex="0" aria-label="Open request details for {{ $requestItem->control_number ?? 'request' }}">
                             <div class="flex items-start justify-between gap-3">
                                 <div>
                                     <p class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">{{ $requestItem->control_number ?? '-' }}</p>

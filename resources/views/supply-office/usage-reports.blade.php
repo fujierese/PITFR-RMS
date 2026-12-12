@@ -204,7 +204,7 @@
                                 @foreach($detailRows as $row)
                                     <tr class="usage-report-table-row align-top hover:bg-slate-50">
                                         <td class="px-3 py-3">
-                                            <a href="{{ route('request.show', $row['request']) }}" class="font-semibold text-blue-700 hover:underline">{{ $row['request']->name_of_activity }}</a>
+                                            <a href="{{ \App\Support\BackNavigation::detailsUrl($row['request']) }}" class="font-semibold text-blue-700 hover:underline">{{ $row['request']->name_of_activity }}</a>
                                             <span class="mt-1 block text-xs text-slate-500">{{ $row['request']->control_number }}</span>
                                         </td>
                                         <td class="px-3 py-3 text-slate-700">

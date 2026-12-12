@@ -25,7 +25,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse($requests as $request)
-                        <tr class="cursor-pointer transition hover:bg-slate-50 focus:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-rose-500" data-request-url="{{ route('request.show', $request->id) }}" role="link" tabindex="0" aria-label="Open request details for {{ $request->control_number }}">
+                        <tr class="cursor-pointer transition hover:bg-slate-50 focus:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-rose-500" data-request-url="{{ \App\Support\BackNavigation::detailsUrl($request->id) }}" role="link" tabindex="0" aria-label="Open request details for {{ $request->control_number }}">
                             <td class="px-4 py-4 font-medium text-slate-900">{{ $request->control_number }}</td>
                             <td class="px-4 py-4">
                                 <p class="font-medium text-slate-900">{{ $request->name_of_activity ?? '—' }}</p>
@@ -39,7 +39,7 @@
                                 @endforeach
                             </td>
                             <td class="px-4 py-4"><x-request-status-badge :request="$request" /></td>
-                            <td class="px-4 py-4 whitespace-nowrap"><a href="{{ route('request.show', $request->id) }}" class="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 transition hover:bg-rose-100" aria-label="View request {{ $request->control_number }}">View</a></td>
+                            <td class="px-4 py-4 whitespace-nowrap"><a href="{{ \App\Support\BackNavigation::detailsUrl($request->id) }}" class="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 transition hover:bg-rose-100" aria-label="View request {{ $request->control_number }}">View</a></td>
                         </tr>
                     @empty
                         <tr><td colspan="7" class="px-4 py-12 text-center text-sm text-slate-500">No rejected requests found.</td></tr>

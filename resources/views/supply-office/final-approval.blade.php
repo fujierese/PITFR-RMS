@@ -48,7 +48,7 @@
                             @endforeach
                         </td>
                         <td class="px-4 py-4"><x-request-status-badge :request="$request" /></td>
-                        <td class="px-4 py-4 whitespace-nowrap"><a href="{{ route('request.show', $request->id) }}" class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100" aria-label="Review request {{ $request->control_number }}">Review</a></td>
+                        <td class="px-4 py-4 whitespace-nowrap"><a href="{{ \App\Support\BackNavigation::detailsUrl($request->id) }}" class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100" aria-label="Review request {{ $request->control_number }}">Review</a></td>
                     </tr>
                 @endforeach
                     </tbody>

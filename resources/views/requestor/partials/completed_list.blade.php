@@ -7,7 +7,7 @@
 @else
 <div class="space-y-4">
     @foreach($completedRequests as $req)
-    <a href="{{ route('request.show', $req->id) }}" class="block">
+    <a href="{{ \App\Support\BackNavigation::detailsUrl($req->id) }}" class="block">
     <div class="cursor-pointer rounded-2xl border border-gray-100 bg-white p-4 transition hover:border-emerald-200 hover:shadow-md sm:p-5">
 
         {{-- Top Row --}}

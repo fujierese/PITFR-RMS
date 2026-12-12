@@ -153,7 +153,7 @@
                                     </td>
                                     <td class="px-4 py-3 text-right whitespace-nowrap">
                                         @if($row['canView'])
-                                            <a class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-3 py-1.5 text-sm font-semibold text-emerald-800 hover:border-emerald-400 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500" href="{{ route('request.show', $reservation->id) }}">View details <span aria-hidden="true">→</span></a>
+                                            <a class="inline-flex items-center gap-1 rounded-lg border border-emerald-200 px-3 py-1.5 text-sm font-semibold text-emerald-800 hover:border-emerald-400 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500" href="{{ \App\Support\BackNavigation::detailsUrl($reservation->id) }}">View details <span aria-hidden="true">→</span></a>
                                         @else
                                             <span class="text-xs text-slate-400">Details restricted</span>
                                         @endif
@@ -192,7 +192,7 @@
                             </dl>
                             <div>
                                 @if($row['canView'])
-                                    <a class="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-emerald-200 px-3 py-2 text-sm font-semibold text-emerald-800 hover:border-emerald-400 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 sm:w-auto" href="{{ route('request.show', $reservation->id) }}">View details <span aria-hidden="true">→</span></a>
+                                    <a class="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-emerald-200 px-3 py-2 text-sm font-semibold text-emerald-800 hover:border-emerald-400 hover:bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-500 sm:w-auto" href="{{ \App\Support\BackNavigation::detailsUrl($reservation->id) }}">View details <span aria-hidden="true">→</span></a>
                                 @else
                                     <span class="text-xs text-slate-400">Details restricted</span>
                                 @endif

@@ -1,6 +1,6 @@
 {{-- FIX-08: shared review-queue card; IGP shows client, venue and schedule. --}}
 <x-review-queue-item
-    :href="route('request.show', $inquiry->id)"
+    :href="\App\Support\BackNavigation::detailsUrl($inquiry->id)"
     :reference="$inquiry->control_number"
     :title="$inquiry->name_of_activity"
     :subtitle="($inquiry->organization_name ?: ($inquiry->requester?->office_or_organization ?: 'Individual')) . ' · ' . ($inquiry->contact_person ?: ($inquiry->requester?->name ?? 'Unknown client')) . ($inquiry->contact_number ? ' · ' . $inquiry->contact_number : '')"

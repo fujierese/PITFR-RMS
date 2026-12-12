@@ -68,7 +68,7 @@
                                 @if($latest)
                                     <a href="{{ route('request.activity-proposal.file', [$req->id, $latest->id]) }}" target="_blank" rel="noopener" class="mr-2 text-xs font-semibold text-slate-700 underline hover:text-slate-900">Download v{{ $latest->version_number }}</a>
                                 @endif
-                                <a href="{{ route('request.show', $req->id) }}#activity-proposal" class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Review</a>
+                                <a href="{{ \App\Support\BackNavigation::detailsUrl($req->id) }}#activity-proposal" class="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100">Review</a>
                             </td>
                         </tr>
                     @empty

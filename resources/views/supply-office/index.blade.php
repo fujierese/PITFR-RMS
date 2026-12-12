@@ -93,7 +93,7 @@
         @forelse($availabilityReviewQueue as $availabilityRequest)
             @php($availabilityGroup = 'supply-availability-' . $availabilityRequest->id)
             <x-review-queue-item
-                :href="route('request.show', $availabilityRequest->id)"
+                :href="\App\Support\BackNavigation::detailsUrl($availabilityRequest->id)"
                 :reference="$availabilityRequest->control_number"
                 :title="$availabilityRequest->name_of_activity"
                 :subtitle="($availabilityRequest->requester?->name ?? 'Unknown') . ($availabilityRequest->department ? ' · ' . $availabilityRequest->department : '')"
@@ -173,11 +173,11 @@
                 @foreach($venueRescheduleQueue as $venueIssue)
                     <article class="flex flex-col gap-3 rounded-2xl border border-amber-100 p-4 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                            <a href="{{ route('request.show', $venueIssue) }}" class="font-semibold text-slate-900 hover:text-amber-700">{{ $venueIssue->control_number }} — {{ $venueIssue->name_of_activity }}</a>
+                            <a href="{{ \App\Support\BackNavigation::detailsUrl($venueIssue) }}" class="font-semibold text-slate-900 hover:text-amber-700">{{ $venueIssue->control_number }} — {{ $venueIssue->name_of_activity }}</a>
                             <p class="mt-1 text-sm text-slate-600">Requestor: {{ $venueIssue->requester?->name ?? 'Unknown' }}</p>
                             <p class="mt-1 text-sm text-amber-900">Venue custodian note: {{ $venueIssue->venue_notes ?: 'No reason provided.' }}</p>
                         </div>
-                        <a href="{{ route('request.show', $venueIssue) }}" class="inline-flex shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100">Propose an available schedule</a>
+                        <a href="{{ \App\Support\BackNavigation::detailsUrl($venueIssue) }}" class="inline-flex shrink-0 items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100">Propose an available schedule</a>
                     </article>
                 @endforeach
             </div>
@@ -196,7 +196,7 @@
             @foreach($cancellationQueue as $cancellationRequest)
                 <article class="mb-3 flex flex-col gap-3 rounded-2xl border border-rose-100 p-4 last:mb-0 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                    <a href="{{ route('request.show', $cancellationRequest) }}" class="font-semibold text-slate-900 hover:text-rose-700">{{ $cancellationRequest->control_number }} — {{ $cancellationRequest->name_of_activity }}</a>
+                    <a href="{{ \App\Support\BackNavigation::detailsUrl($cancellationRequest) }}" class="font-semibold text-slate-900 hover:text-rose-700">{{ $cancellationRequest->control_number }} — {{ $cancellationRequest->name_of_activity }}</a>
                     <p class="mt-1 text-sm text-slate-600">Requestor: {{ $cancellationRequest->requester?->name ?? 'Unknown' }}</p>
                     <div class="mt-1 space-y-1 text-sm text-slate-600">
                         @foreach($cancellationRequest->getVenueScheduleSummaries() as $schedule)
@@ -277,7 +277,7 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                 @foreach($finalApprovalQueue as $request)
-                    <tr class="cursor-pointer transition hover:bg-slate-50 focus:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-amber-500" data-request-url="{{ route('request.show', $request->id) }}" role="link" tabindex="0" aria-label="Open request details for {{ $request->control_number }}">
+                    <tr class="cursor-pointer transition hover:bg-slate-50 focus:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-amber-500" data-request-url="{{ \App\Support\BackNavigation::detailsUrl($request->id) }}" role="link" tabindex="0" aria-label="Open request details for {{ $request->control_number }}">
                         <td class="px-4 py-4 font-semibold text-slate-900">{{ $request->control_number }}</td>
                         <td class="px-4 py-4">
                             <p class="font-medium text-slate-900">{{ $request->name_of_activity ?? '—' }}</p>
@@ -291,7 +291,7 @@
                             @endforeach
                         </td>
                         <td class="px-4 py-4"><x-request-status-badge :request="$request" /></td>
-                        <td class="px-4 py-4 whitespace-nowrap"><a href="{{ route('request.show', $request->id) }}" class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100" aria-label="Review request {{ $request->control_number }}">Review</a></td>
+                        <td class="px-4 py-4 whitespace-nowrap"><a href="{{ \App\Support\BackNavigation::detailsUrl($request->id) }}" class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100" aria-label="Review request {{ $request->control_number }}">Review</a></td>
                     </tr>
                 @endforeach
                     </tbody>
