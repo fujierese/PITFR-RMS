@@ -496,10 +496,14 @@
             'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
         ];
         $navigationKeys = array_map(static fn ($item) => $item['key'] ?? null, $navigation);
-        $calendarIndex = array_search('calendar', $navigationKeys, true);
-        $dashboardIndex = array_search('dashboard', $navigationKeys, true);
-        $navigationIndex = $calendarIndex !== false ? $calendarIndex + 1 : ($dashboardIndex !== false ? $dashboardIndex + 1 : 0);
-        array_splice($navigation, $navigationIndex, 0, [$historyNavigationItem]);
+        // FIX-002-DEC11: only add Reservation History when the role's menu does not already list it
+        // (the IGP menu places it under "Other" itself, which produced a second entry).
+        if (! in_array('history', $navigationKeys, true)) {
+            $calendarIndex = array_search('calendar', $navigationKeys, true);
+            $dashboardIndex = array_search('dashboard', $navigationKeys, true);
+            $navigationIndex = $calendarIndex !== false ? $calendarIndex + 1 : ($dashboardIndex !== false ? $dashboardIndex + 1 : 0);
+            array_splice($navigation, $navigationIndex, 0, [$historyNavigationItem]);
+        }
     }
 
     // FIX-02-DEC: the designated organization authority (any account the System Administrator flags).
@@ -593,6 +597,18 @@
     }
 
     $isActive = fn($key) => $activeKey === $key;
+
+    // FIX-002-DEC11: sidebar icons are decorative; the visible text is the accessible name. Hide the
+    // SVG from assistive technology so it is not announced or extracted as "svg" next to the label,
+    // and give every icon the same size.
+    $sidebarIcon = static function (?string $svg, string $size = 'h-5 w-5'): string {
+        if (! is_string($svg) || ! str_contains($svg, '<svg')) {
+            return '';
+        }
+        $svg = preg_replace('/\\sclass="h-\\d+ w-\\d+"/', ' class="' . $size . '"', $svg, 1);
+
+        return preg_replace('/<svg\\b(?![^>]*aria-hidden)/', '<svg aria-hidden="true" focusable="false"', $svg, 1);
+    };
 @endphp
 
 <div class="flex h-full flex-col bg-white text-slate-900 shadow-[0_20px_60px_rgba(15,23,42,0.08)]">
@@ -622,41 +638,40 @@
                 @if(($item['type'] ?? null) === 'section-header')
                     <div class="mt-4 first:mt-0 flex items-center gap-2 px-3 py-2">
                         @if(isset($item['icon']))
-                            <span class="inline-flex h-4 w-4 items-center justify-center text-slate-500">{!! $item['icon'] !!}</span>
+                            <span class="inline-flex h-4 w-4 shrink-0 items-center justify-center text-slate-500" aria-hidden="true">{!! $sidebarIcon($item['icon'], 'h-4 w-4') !!}</span>
                         @endif
                         <p class="text-[10px] font-bold uppercase tracking-[0.32em] text-slate-500">{{ $item['section'] }}</p>
                     </div>
                 @elseif($item['label'] === 'Settings' || $item['label'] === 'Account Settings')
-                    <div class="space-y-1">
-                        <a href="{{ $item['route'] }}" data-sidebar-close="true"
-                           class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition {{ $isActive($item['key']) ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20' : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-800' }}">
-                            <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg {{ $isActive($item['key']) ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-500 group-hover:text-emerald-700' }}">
-                                {!! $item['icon'] ?? '' !!}
-                            </span>
-                            <span>{{ $item['label'] }}</span>
-                        </a>
-
-                        <form method="POST" action="{{ route('logout') }}" class="ml-8" data-page-loader>
-                            @csrf
-                            <button type="submit" data-sidebar-close="true" class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
-                                <span class="inline-flex h-7 w-7 items-center justify-center rounded-md bg-slate-100 text-slate-500">
-                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1"/></svg>
-                                </span>
-                                <span>Logout</span>
-                            </button>
-                        </form>
-                    </div>
-                @else
-                    <a href="{{ $item['route'] }}" data-sidebar-close="true"
+                    <a href="{{ $item['route'] }}" data-sidebar-close="true" @if($isActive($item['key'])) aria-current="page" @endif
                        class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition {{ $isActive($item['key']) ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20' : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-800' }}">
-                        <span class="inline-flex h-8 w-8 items-center justify-center rounded-lg {{ $isActive($item['key']) ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-500 group-hover:text-emerald-700' }}">
-                            {!! $item['icon'] ?? '' !!}
+                        <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {{ $isActive($item['key']) ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-500 group-hover:text-emerald-700' }}" aria-hidden="true">
+                            {!! $sidebarIcon($item['icon'] ?? null) !!}
                         </span>
-                        <span>{{ $item['label'] }}</span>
+                        <span class="min-w-0 flex-1 truncate">{{ $item['label'] }}</span>
+                    </a>
+
+                    <form method="POST" action="{{ route('logout') }}" data-page-loader>
+                        @csrf
+                        <button type="submit" data-sidebar-close="true" data-sidebar-logout
+                                class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-slate-700 transition hover:bg-rose-50 hover:text-rose-700">
+                            <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 group-hover:text-rose-600" aria-hidden="true">
+                                {!! $sidebarIcon('<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1"/></svg>') !!}
+                            </span>
+                            <span class="min-w-0 flex-1 truncate">Logout</span>
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ $item['route'] }}" data-sidebar-close="true" @if($isActive($item['key'])) aria-current="page" @endif
+                       class="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition {{ $isActive($item['key']) ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-600/20' : 'text-slate-700 hover:bg-emerald-50 hover:text-emerald-800' }}">
+                        <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {{ $isActive($item['key']) ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-500 group-hover:text-emerald-700' }}" aria-hidden="true">
+                            {!! $sidebarIcon($item['icon'] ?? null) !!}
+                        </span>
+                        <span class="min-w-0 flex-1 truncate">{{ $item['label'] }}</span>
                         @if($item['key'] === 'notifications' && $notificationCount > 0)
-                            <span class="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-semibold text-white" data-unread-badge>{{ $notificationCount }}</span>
+                            <span class="ml-auto shrink-0 rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-semibold text-white" data-unread-badge>{{ $notificationCount }}</span>
                         @elseif(($item['key'] ?? '') !== 'notifications' && !empty($item['badge']))
-                            <span class="ml-auto rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-white">{{ $item['badge'] }}</span>
+                            <span class="ml-auto shrink-0 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-semibold text-white">{{ $item['badge'] }}</span>
                         @endif
                     </a>
                 @endif
