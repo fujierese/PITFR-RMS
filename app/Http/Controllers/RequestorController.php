@@ -422,6 +422,14 @@ class RequestorController extends Controller
                 }
                 $lockedRequest->equipment_custodian_statuses = $equipmentStatuses;
                 $lockedRequest->recomputeEquipmentStatus();
+            } else {
+                // FIX-004-DEC11: the endorsements were cleared for the new details. Re-derive the
+                // equipment stage from the re-synced items (including equipment provided with the
+                // venue that has its own custodian) instead of treating "no requested equipment"
+                // as already endorsed.
+                $lockedRequest->unsetRelation('requestEquipment');
+                $lockedRequest->unsetRelation('providedEquipment');
+                $lockedRequest->recomputeEquipmentStatus();
             }
             $lockedRevision->update([
                 'status' => 'accepted',
@@ -2194,29 +2202,10 @@ class RequestorController extends Controller
             ? User::query()->whereIn('id', $pendingRevisionUserIds)->get()->keyBy('id')
             : collect();
         $equipment = \App\Models\Equipment::where('is_active', true)->get();
-        $venueCustodians = Venue::query()
-            ->whereIn('name', $request->getVenueNames())
-            ->with('custodian')
-            ->get()
-            ->pluck('custodian')
-            ->filter()
-            ->unique('id')
-            ->values();
-        $equipmentCustodians = User::query()
-            ->whereIn('id', $request->getAssignedEquipmentCustodianIds())
-            ->get();
-        $custodialEndorsements = $venueCustodians
-            ->map(fn (User $custodian): array => [
-                'name' => $custodian->name,
-                'resource_type' => 'Venue custodian',
-                'status' => $request->venue_status ?? 'pending',
-            ])
-            ->concat($equipmentCustodians->map(fn (User $custodian): array => [
-                'name' => $custodian->name,
-                'resource_type' => 'Equipment custodian',
-                'status' => $request->effectiveCustodianEquipmentStatus((int) $custodian->id),
-            ]))
-            ->values();
+        // FIX-004-DEC11: one entry per custodian (grouped by user ID) with each responsibility and
+        // the status of every venue / equipment item they endorse for THIS reservation.
+        $custodialEndorsementGroups = \App\Support\CustodialEndorsements::groups($request);
+        $custodialEndorsements = \App\Support\CustodialEndorsements::flat($custodialEndorsementGroups);
         /** @var \App\Models\User|null $currentUser */
         $currentUser = $this->currentUser();
         $assignedVenueOptions = $currentUser?->isCustodianVenue()
@@ -2308,6 +2297,7 @@ class RequestorController extends Controller
             'equipOptions'            => self::EQUIPMENT_OPTIONS,
             'equipment'               => $equipment,
             'custodialEndorsements'   => $custodialEndorsements,
+            'custodialEndorsementGroups' => $custodialEndorsementGroups,
             'currentCustodianEquipment' => $currentCustodianEquipment,
             'hasEndorsed'             => $hasEndorsed,
             'venueCalendarName'       => $venueCalendarName,

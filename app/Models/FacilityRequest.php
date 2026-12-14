@@ -2690,56 +2690,99 @@ class FacilityRequest extends Model
         return $result;
     }
 
-    public function recomputeEquipmentStatus(): void
+    /**
+     * FIX-004-DEC11: the equipment endorsements THIS reservation requires, derived from its own items
+     * (separately requested + provided with the venue) and each item's actual custodian assignment.
+     * Only items in this reservation are considered, never everything a custodian is assigned.
+     *  - An item with an assigned (reviewing) Equipment Custodian needs that custodian's endorsement,
+     *    whether it was requested or comes with the venue.
+     *  - Venue-provided equipment with no custodian of its own is covered by the venue (not listed).
+     *  - Any other item with no custodian is "unassigned" and blocks the stage until one is assigned.
+     * Item status: approved when any authorized custodian of the item approved (alternates share an
+     * item); otherwise rejected / revision_requested / pending from the custodians' own responses.
+     *
+     * @return list<array{item: string, source: string, custodian_ids: list<int>, status: string, approved_by: ?int, statuses: array<int, string>}>
+     */
+    public function getRequiredEquipmentEndorsements(): array
     {
-        $itemNames = array_values(array_unique(array_merge($this->getEquipmentItems(), array_keys($this->getProvidedEquipmentQuantities()))));
-        $statuses = $this->equipment_custodian_statuses ?? [];
-
-        if (empty($itemNames)) {
-            $this->equipment_status = 'approved';
-            $this->save();
-            return;
-        }
-
-        $itemResults = [];
+        $provided = $this->getProvidedEquipmentQuantities();
+        $requested = $this->getEquipmentItems();
+        $itemNames = array_values(array_unique(array_merge($requested, array_keys($provided))));
+        $statuses = (array) ($this->equipment_custodian_statuses ?? []);
+        $required = [];
 
         foreach ($itemNames as $itemName) {
-            $authorizedIds = $this->getAuthorizedCustodianIdsForEquipment($itemName);
-            if (empty($authorizedIds)) {
-                // Equipment that comes with the venue is covered by the venue confirmation.
-                // Any other item with no custodian stays incomplete until one is assigned
-                // and responds; it is never approved automatically.
-                $itemResults[] = $this->isVenueIncludedEquipment($itemName) ? 'approved' : 'pending';
+            $itemName = (string) $itemName;
+            if (trim($itemName) === '') {
+                continue;
+            }
+            $authorizedIds = array_map('intval', $this->getAuthorizedCustodianIdsForEquipment($itemName));
+            $source = in_array($itemName, $requested, true) && ! $this->isVenueIncludedEquipment($itemName) ? 'requested' : 'venue';
+            if ($authorizedIds === []) {
+                if ($this->isVenueIncludedEquipment($itemName) || (array_key_exists($itemName, $provided) && ! in_array($itemName, $requested, true))) {
+                    continue; // covered by the venue confirmation
+                }
+                $required[] = ['item' => $itemName, 'source' => $source, 'custodian_ids' => [], 'status' => 'unassigned', 'approved_by' => null, 'statuses' => []];
                 continue;
             }
 
-            $itemStatuses = array_values(array_intersect_key($statuses, array_flip(array_map('intval', $authorizedIds))));
-
-            if ($itemStatuses === []) {
-                $itemResults[] = 'pending';
-                continue;
+            $own = [];
+            foreach ($authorizedIds as $id) {
+                $own[$id] = (string) ($statuses[$id] ?? $statuses[(string) $id] ?? 'pending');
             }
-
-            if (in_array('approved', $itemStatuses, true)) {
-                $itemResults[] = 'approved';
-                continue;
-            }
-
-            if (in_array('rejected', $itemStatuses, true)) {
-                $itemResults[] = 'rejected';
-                continue;
-            }
-
-            $itemResults[] = 'pending';
+            $approvedBy = array_search('approved', $own, true);
+            $status = match (true) {
+                $approvedBy !== false => 'approved',
+                in_array('rejected', $own, true) => 'rejected',
+                in_array('revision_requested', $own, true) => 'revision_requested',
+                default => 'pending',
+            };
+            $required[] = [
+                'item' => $itemName,
+                'source' => $source,
+                'custodian_ids' => $authorizedIds,
+                'status' => $status,
+                'approved_by' => $approvedBy !== false ? (int) $approvedBy : null,
+                'statuses' => $own,
+            ];
         }
 
-        if (in_array('rejected', $itemResults, true) && ! in_array('approved', $itemResults, true)) {
-            $this->equipment_status = 'rejected';
-        } elseif (count($itemResults) > 0 && ! in_array('pending', $itemResults, true) && ! in_array('rejected', $itemResults, true)) {
-            $this->equipment_status = 'approved';
-        } else {
-            $this->equipment_status = 'pending';
+        return $required;
+    }
+
+    /**
+     * Equipment Review result derived from getRequiredEquipmentEndorsements(): approved only when
+     * every required endorsement is approved (one custodian approving is not enough when another
+     * required item is still pending); "not_required" when nothing needs an endorsement.
+     */
+    public function derivedEquipmentReviewStatus(): string
+    {
+        $results = array_column($this->getRequiredEquipmentEndorsements(), 'status');
+        if ($results === []) {
+            return 'not_required';
         }
+        if (in_array('rejected', $results, true) && ! in_array('approved', $results, true)) {
+            return 'rejected';
+        }
+
+        return array_diff($results, ['approved']) === [] ? 'approved' : 'pending';
+    }
+
+    /** @return list<string> required equipment items that are not yet endorsed */
+    public function pendingEquipmentEndorsementItems(): array
+    {
+        return array_values(array_map(
+            static fn (array $row): string => $row['item'],
+            array_filter($this->getRequiredEquipmentEndorsements(), static fn (array $row): bool => $row['status'] !== 'approved')
+        ));
+    }
+
+    public function recomputeEquipmentStatus(): void
+    {
+        // FIX-004-DEC11: the stored column is kept for queues and filters, but it is always
+        // derived from the required endorsements so it cannot disagree with them.
+        $derived = $this->derivedEquipmentReviewStatus();
+        $this->equipment_status = $derived === 'not_required' ? 'approved' : $derived;
 
         $this->save();
     }

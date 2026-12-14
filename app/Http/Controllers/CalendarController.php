@@ -504,11 +504,18 @@ class CalendarController extends Controller
 
         if (! $user->isAdmin() && $user->isCustodianVenue() && $type === 'venue') {
             $facilityRequest->venue_status = 'approved';
+            $facilityRequest->save();
         } elseif (! $user->isAdmin() && $user->isCustodianEquipment() && $type === 'equipment') {
-            $facilityRequest->equipment_status = 'approved';
+            // FIX-004-DEC11: record THIS custodian's endorsement; the equipment stage is complete
+            // only when every required item is endorsed (not when any one custodian approves).
+            $statuses = (array) ($facilityRequest->equipment_custodian_statuses ?? []);
+            $statuses[(string) $user->id] = 'approved';
+            $facilityRequest->equipment_custodian_statuses = $statuses;
+            $facilityRequest->recomputeEquipmentStatus();
+            $facilityRequest->recordApprovalSignature('equipment', $user);
+            $facilityRequest->save();
+            $facilityRequest->addHistory('custodian_endorsed', 'Equipment request verified and endorsed by ' . $user->name, $user->id);
         }
-
-        $facilityRequest->save();
 
         return response()->json(['message' => 'Request approved successfully']);
     }

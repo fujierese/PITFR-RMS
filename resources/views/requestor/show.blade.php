@@ -129,13 +129,26 @@
         || ($supplyOfficeReviewStatus === null
             && ($request->venue_status !== 'pending' || $request->equipment_status !== 'pending'));
 
-    $workflowSteps = [
-        ['label' => 'Submitted', 'key' => 'submitted'],
-        ['label' => 'Venue Verification', 'key' => 'venue'],
-        ['label' => 'Supply Office Availability Verification', 'key' => 'supply_office'],
-    ];
-    if ($hasAdditionalEquipment) {
+    // FIX-004-DEC11: Equipment Review is derived from the required endorsement records of THIS
+    // reservation (the same records the summary and Final Approval use), never from a stored flag alone.
+    $equipmentReviewDerived = $request->derivedEquipmentReviewStatus();
+    $hasEquipmentReview = $hasAdditionalEquipment || $equipmentReviewDerived !== 'not_required';
+    $equipmentStageComplete = in_array($equipmentReviewDerived, ['approved', 'not_required'], true)
+        && $request->equipment_status !== 'rejected';
+    $isOutsiderWorkflow = $request->isOutsiderInquiry();
+
+    // The displayed sequence follows the requestor classification.
+    $workflowSteps = [['label' => 'Submitted', 'key' => 'submitted']];
+    if ($isOutsiderWorkflow) {
+        $workflowSteps[] = ['label' => 'IGP Verification', 'key' => 'igp_review'];
+    }
+    $workflowSteps[] = ['label' => $isOutsiderWorkflow ? 'Venue Custodian Verification' : 'Venue Verification', 'key' => 'venue'];
+    $workflowSteps[] = ['label' => 'Supply Office Availability Verification', 'key' => 'supply_office'];
+    if ($hasEquipmentReview) {
         $workflowSteps[] = ['label' => 'Equipment Review', 'key' => 'equipment'];
+    }
+    if ($isOutsiderWorkflow) {
+        $workflowSteps[] = ['label' => 'IGP Coordination', 'key' => 'igp_coordination'];
     }
     $workflowSteps[] = ['label' => 'Final Approval', 'key' => 'approval'];
 
@@ -160,7 +173,7 @@
         $workflowStepNotes['equipment'] = collect([
             $reviewerNames('approved') !== '' ? 'Approved by ' . $reviewerNames('approved') : null,
             $reviewerNames('rejected') !== '' ? 'Declined by ' . $reviewerNames('rejected') : null,
-            $request->equipment_status !== 'approved' && $reviewerNames('pending') !== '' ? 'Waiting for ' . $reviewerNames('pending') : null,
+            ! $equipmentStageComplete && $reviewerNames('pending') !== '' ? 'Waiting for ' . $reviewerNames('pending') : null,
         ])->filter()->implode(' · ');
     }
     if ($supplyOfficeReviewStatus === 'unavailable') {
@@ -173,7 +186,13 @@
             ? 'approved'
             : ($supplyOfficeReviewStatus === 'unavailable' ? 'warning' : 'pending'),
         'venue' => $venueStage['state'],
-        'equipment' => $request->equipment_status,
+        'equipment' => in_array($request->status, ['approved', 'completed'], true)
+            ? 'approved'
+            : ($request->equipment_status === 'rejected' ? 'rejected' : ($equipmentStageComplete ? 'approved' : 'pending')),
+        'igp_review' => $isOutsiderWorkflow && ! $request->isAwaitingIgpReview() ? 'approved' : 'pending',
+        'igp_coordination' => in_array($request->outsider_stage, ['igp_coordination', 'confirmed'], true) || in_array($request->status, ['approved', 'completed'], true)
+            ? 'approved'
+            : 'pending',
         'approval' => $request->status === 'approved' || $request->status === 'completed'
             ? 'approved'
             : ($request->status === 'rejected' && $request->venue_status !== 'rejected' && $request->equipment_status !== 'rejected' ? 'rejected' : 'pending'),
@@ -188,7 +207,7 @@
         $request->status === 'rejected' => 'approval',
         $request->venue_status !== 'approved' => 'venue',
         !$supplyOfficeReviewComplete => 'supply_office',
-        $hasAdditionalEquipment && $request->equipment_status !== 'approved' => 'equipment',
+        $hasEquipmentReview && ! $equipmentStageComplete => 'equipment',
         default => 'approval',
     };
     $workflowStageLabel = match (true) {
@@ -203,6 +222,12 @@
         $request->status === 'approved' || $request->status === 'completed' => 'Approved',
         default => collect($workflowSteps)->firstWhere('key', $currentWorkflowKey)['label'] ?? 'Submitted',
     };
+    $pendingEquipmentReviewers = collect($custodialEndorsementGroups ?? [])
+        ->filter(fn ($group) => isset($group['roles'][\App\Support\CustodialEndorsements::EQUIPMENT])
+            && ($group['role_status'][\App\Support\CustodialEndorsements::EQUIPMENT] ?? 'approved') !== 'approved')
+        ->map(fn ($group) => $group['name'] . ' (' . collect($group['roles'][\App\Support\CustodialEndorsements::EQUIPMENT])
+            ->where('status', '!=', 'approved')->pluck('label')->implode(', ') . ')')
+        ->implode('; ');
     $pendingRevisionRequesterResponse = $pendingRevisionResponses[(string) $request->requested_by_id] ?? 'pending';
     $pendingRevisionResponderNames = $pendingRevisionUsers->pluck('name')->implode(', ');
     $workflowNextAction = match (true) {
@@ -217,16 +242,18 @@
         $request->venue_status === 'needs_reschedule' || $request->supply_office_review_status === 'unavailable' => 'The requestor needs to coordinate an alternative schedule before review can continue.',
         $request->venue_status !== 'approved' => 'Waiting for the assigned venue custodian to confirm availability.',
         ! $supplyOfficeReviewComplete => 'Waiting for Supply Office availability review.',
-        $hasAdditionalEquipment && $request->equipment_status !== 'approved' => 'Waiting for assigned equipment custodian review.',
+        $hasEquipmentReview && ! $equipmentStageComplete => 'Waiting for Equipment Custodian endorsement'
+            . ($pendingEquipmentReviewers !== '' ? ': ' . $pendingEquipmentReviewers : '') . '.',
         default => 'Waiting for the designated Supply Office approver to make the final decision.',
     };
     // B: outsider inquiries spend time with IGP, which the internal workflow does not have.
     if ($request->status === 'pending' && $request->isOutsiderInquiry()) {
         if ($request->isAwaitingIgpReview()) {
-            $currentWorkflowKey = 'submitted';
+            $currentWorkflowKey = 'igp_review';
             $workflowStageLabel = $request->outsiderStageLabel();
             $workflowNextAction = 'Waiting for IGP to review the inquiry and forward it to the venue custodian.';
-        } elseif ($request->outsider_stage === 'approved') {
+        } elseif ($request->outsider_stage === 'approved' && $currentWorkflowKey === 'approval') {
+            $currentWorkflowKey = 'igp_coordination';
             $workflowStageLabel = $request->outsiderStageLabel();
             $workflowNextAction = 'Waiting for IGP to inform the client of the payment and other requirements.';
         } elseif ($request->outsider_stage === 'igp_coordination' && $currentWorkflowKey === 'approval') {
@@ -467,12 +494,14 @@
     $adminEquipmentPending = $request->status === 'pending'
         && $request->venue_status === 'approved'
         && $request->supply_office_review_status === 'confirmed'
-        && $hasAdditionalEquipment
-        && $request->equipment_status !== 'approved';
+        && $hasEquipmentReview
+        && ($request->equipment_status !== 'approved' || ! $equipmentStageComplete);
+    // FIX-004-DEC11: Final Approval is offered only when the endorsement records are complete too.
     $adminFinalReady = $request->status === 'pending'
         && $request->venue_status === 'approved'
         && $request->supply_office_review_status === 'confirmed'
         && $request->equipment_status === 'approved'
+        && $equipmentStageComplete
         && !$pendingChangeRequest;
     $adminAwaitingPayment = $adminFinalReady
         && $request->isOutsiderInquiry()
@@ -565,7 +594,7 @@
                 @if($approvalCutoffReason)
                     <p class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900" role="status" data-approval-cutoff>{{ $approvalCutoffReason }}</p>
                 @endif
-                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 {{ $hasAdditionalEquipment ? 'lg:grid-cols-5' : 'lg:grid-cols-4' }}">
+                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 {{ match (count($workflowSteps)) { 7 => 'lg:grid-cols-7', 6 => 'lg:grid-cols-6', 5 => 'lg:grid-cols-5', default => 'lg:grid-cols-4' } }}" data-workflow-steps="{{ count($workflowSteps) }}">
                     @foreach($workflowSteps as $index => $step)
                         @php
                             $stepStatus = $workflowStatuses[$step['key']] ?? 'pending';
@@ -1656,22 +1685,47 @@
 
                     <div style="margin-top: 16px;" class="rounded-2xl bg-slate-50 border border-slate-200 p-4">
                         <p class="text-sm font-semibold text-slate-700">Custodial Endorsement Summary</p>
-                        <div class="mt-3 space-y-2">
-                            @forelse($custodialEndorsements as $endorsement)
-                                @php
-                                    $status = $endorsement['status'] ?? 'pending';
-                                    $badge = match($status) {
-                                        'approved' => 'bg-emerald-100 text-emerald-700',
-                                        'revision_requested' => 'bg-orange-100 text-orange-700',
-                                        'rejected' => 'bg-red-100 text-red-700',
-                                        default => 'bg-slate-100 text-slate-700',
-                                    };
-                                @endphp
-                                <div class="flex items-center justify-between rounded-xl bg-white border border-slate-200 px-3 py-2">
-                                    <span class="text-sm text-slate-700">{{ $endorsement['name'] }} <span class="text-slate-500">({{ $endorsement['resource_type'] }})</span></span>
-                                    <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $badge }}">
-                                        {{ ucfirst(str_replace('_', ' ', $status)) }}
-                                    </span>
+                        @php
+                            $endorsementBadge = fn (string $status): string => match ($status) {
+                                'approved' => 'bg-emerald-100 text-emerald-700',
+                                'revision_requested', 'needs_reschedule' => 'bg-orange-100 text-orange-700',
+                                'rejected' => 'bg-red-100 text-red-700',
+                                'unassigned' => 'bg-amber-100 text-amber-800',
+                                default => 'bg-slate-100 text-slate-700',
+                            };
+                            $endorsementLabel = fn (string $status): string => match ($status) {
+                                'revision_requested' => 'Revision requested',
+                                'needs_reschedule' => 'Needs reschedule',
+                                'unassigned' => 'No custodian',
+                                default => ucfirst(str_replace('_', ' ', $status)),
+                            };
+                        @endphp
+                        {{-- FIX-004-DEC11: one entry per custodian (by user ID), each responsibility and item listed with its own status. --}}
+                        <div class="mt-3 space-y-2" data-endorsement-summary>
+                            @forelse($custodialEndorsementGroups ?? [] as $group)
+                                <div class="rounded-xl border border-slate-200 bg-white px-3 py-2.5" data-endorsement-custodian="{{ $group['user_id'] ?? 'unassigned' }}">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="min-w-0 truncate text-sm font-semibold text-slate-800">{{ $group['name'] }}</span>
+                                        <span class="shrink-0 rounded-full px-3 py-1 text-xs font-semibold {{ $endorsementBadge($group['status']) }}" data-endorsement-overall="{{ $group['status'] }}">{{ $endorsementLabel($group['status']) }}</span>
+                                    </div>
+                                    @foreach($group['roles'] as $role => $items)
+                                        <div class="mt-2 border-t border-slate-100 pt-2">
+                                            <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{{ $role }}</p>
+                                            <ul class="mt-1 space-y-1">
+                                                @foreach($items as $endorsementItem)
+                                                    <li class="flex items-start justify-between gap-2 text-sm text-slate-700" data-endorsement-item="{{ $endorsementItem['label'] }}" data-endorsement-status="{{ $endorsementItem['status'] }}">
+                                                        <span class="min-w-0">
+                                                            {{ $role === \App\Support\CustodialEndorsements::VENUE ? 'Venue: ' : '' }}{{ $endorsementItem['label'] }}
+                                                            @if($endorsementItem['note'])
+                                                                <span class="block text-xs text-slate-500">{{ $endorsementItem['note'] }}</span>
+                                                            @endif
+                                                        </span>
+                                                        <span class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $endorsementBadge($endorsementItem['status']) }}">{{ $endorsementLabel($endorsementItem['status']) }}</span>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        </div>
+                                    @endforeach
                                 </div>
                             @empty
                                 <p class="text-xs text-slate-500">No assigned custodians are available for this request.</p>
@@ -1986,8 +2040,14 @@
             <svg class="h-4 w-4 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             Activity History
         </div>
-        <div class="mt-5 space-y-4">
-            @forelse($request->histories()->orderByDesc('occurred_at')->get() as $history)
+        @php
+            // FIX-004-DEC11: newest first; the latest five are shown and the rest stay available.
+            $activityHistories = $request->histories()->with('user')->orderByDesc('occurred_at')->orderByDesc('id')->get();
+            $activityLimit = 5;
+            $activityHasMore = $activityHistories->count() > $activityLimit;
+        @endphp
+        <div class="mt-5 space-y-4" id="activity-history-list" data-activity-history data-activity-total="{{ $activityHistories->count() }}">
+            @forelse($activityHistories as $history)
                 @php
                     $isEquipmentReturn = $history->action === 'equipment_returned';
                     $historyDetail = (string) $history->detail;
@@ -2040,7 +2100,7 @@
                         ? ($isCompletedReturn ? 'text-emerald-800' : 'text-amber-900')
                         : 'text-slate-600';
                 @endphp
-                <div class="flex gap-4 rounded-[24px] border p-4 {{ $historyCardClass }}">
+                <div class="{{ $loop->index >= $activityLimit ? 'hidden' : 'flex' }} gap-4 rounded-[24px] border p-4 {{ $historyCardClass }}" data-activity-entry @if($loop->index >= $activityLimit) data-activity-extra @endif>
                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-sm {{ $historyIconClass }}" data-activity-status="{{ $historyStatus }}" title="{{ \App\Support\ActivityStatus::LABELS[$historyStatus] }}">
                         <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">{!! \App\Support\ActivityStatus::ICONS[$historyStatus] !!}</svg>
                         <span class="sr-only">{{ \App\Support\ActivityStatus::LABELS[$historyStatus] }}</span>
@@ -2054,7 +2114,7 @@
                             <p class="mt-1 whitespace-pre-line text-sm {{ $historyDetailClass }}">{{ $historyDetail }}</p>
                         @endif
                         @if($history->user)
-                            <p class="mt-1 text-xs font-medium text-slate-500">Recorded by {{ $history->user->name }}</p>
+                            <p class="mt-1 text-xs font-medium text-slate-500">Recorded by {{ $history->user->name }}@if($history->user->role_label) <span class="text-slate-400">· {{ $history->user->role_label }}</span>@endif</p>
                         @endif
                     </div>
                 </div>
@@ -2068,6 +2128,28 @@
                 </div>
             @endforelse
         </div>
+        @if($activityHasMore)
+            <div class="mt-4 flex justify-center">
+                <button type="button" data-activity-toggle aria-controls="activity-history-list" aria-expanded="false"
+                        data-show-all-label="Show all {{ $activityHistories->count() }} activities" data-show-less-label="Show less"
+                        class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2">
+                    <span data-activity-toggle-label>Show all {{ $activityHistories->count() }} activities</span>
+                </button>
+            </div>
+            <script>
+                (function () {
+                    var button = document.currentScript.previousElementSibling.querySelector('[data-activity-toggle]');
+                    var list = document.getElementById('activity-history-list');
+                    if (!button || !list) { return; }
+                    button.addEventListener('click', function () {
+                        var expand = button.getAttribute('aria-expanded') !== 'true';
+                        list.querySelectorAll('[data-activity-extra]').forEach(function (entry) { entry.classList.toggle('hidden', !expand); entry.classList.toggle('flex', expand); });
+                        button.setAttribute('aria-expanded', expand ? 'true' : 'false');
+                        button.querySelector('[data-activity-toggle-label]').textContent = expand ? button.dataset.showLessLabel : button.dataset.showAllLabel;
+                    });
+                })();
+            </script>
+        @endif
     </div>
 
 </div>

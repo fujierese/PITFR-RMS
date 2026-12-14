@@ -637,6 +637,19 @@ class RequestActionController extends Controller
                 return redirect()->back()->withErrors('Cannot finalize approval: required custodial endorsements are incomplete.');
             }
 
+            // FIX-004-DEC11: re-validate Equipment Review from the endorsement records themselves, so a
+            // stale or manually set equipment_status cannot satisfy it.
+            $pendingEquipment = $facilityRequest->pendingEquipmentEndorsementItems();
+            if ($pendingEquipment !== []) {
+                DB::rollBack();
+                $message = 'Cannot finalize approval: Equipment Review is incomplete. Still waiting for the Equipment Custodian endorsement of: ' . implode(', ', $pendingEquipment) . '.';
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => $message], 409);
+                }
+
+                return redirect()->back()->withErrors($message);
+            }
+
             if (in_array($facilityRequest->supply_office_review_status, ['pending', 'unavailable'], true)) {
                 DB::rollBack();
                 if ($request->expectsJson()) {
