@@ -107,7 +107,7 @@ final class VenueRules
     public static function closedVenueMessage(array $closedVenues): string
     {
         return implode(', ', $closedVenues) . (count($closedVenues) === 1 ? ' is' : ' are')
-            . ' not open to outside requestors. Choose another venue.';
+            . ' not open to outside requestors. Choose another facility.';
     }
 
     /**

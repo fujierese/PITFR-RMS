@@ -23,7 +23,7 @@
             <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-700">Outsider reservation inquiry</p>
             <h2 id="outsider-inquiry-heading" class="mt-1 text-lg font-semibold text-slate-900">{{ $request->outsiderStageLabel() }}</h2>
             @if($request->status === 'needs_reschedule')
-                <p class="mt-1 text-sm text-amber-800">The Supply Office asked for an alternative venue or schedule.</p>
+                <p class="mt-1 text-sm text-amber-800">The Supply Office asked for an alternative facility or schedule.</p>
             @endif
         </div>
         <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $isClosed ? 'bg-red-100 text-red-800' : ($stage === 'confirmed' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800') }}">
@@ -90,11 +90,11 @@
     {{-- IGP actions: review and coordination only; IGP cannot approve, reject or endorse. --}}
     @if($isViewerIgp && $request->status === 'pending')
         @if(in_array($stage, ['submitted', 'igp_review'], true))
-            <form method="POST" action="{{ route('igp.forward', $request) }}" class="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-swal-confirm data-swal-title="Forward to the venue custodian?" data-swal-text="The venue custodian will check availability and endorse or not endorse the inquiry." data-swal-icon="question" data-swal-confirm-text="Forward">
+            <form method="POST" action="{{ route('igp.forward', $request) }}" class="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-swal-confirm data-swal-title="Forward to the facility custodian?" data-swal-text="The facility custodian will check availability and endorse or not endorse the inquiry." data-swal-icon="question" data-swal-confirm-text="Forward">
                 @csrf
-                <label for="igp_review_notes" class="block text-sm font-semibold text-slate-800">Review notes for the venue custodian <span class="font-normal text-slate-500">(optional)</span></label>
+                <label for="igp_review_notes" class="block text-sm font-semibold text-slate-800">Review notes for the facility custodian <span class="font-normal text-slate-500">(optional)</span></label>
                 <textarea id="igp_review_notes" name="igp_review_notes" rows="3" maxlength="2000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('igp_review_notes') }}</textarea>
-                <button type="submit" class="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">Forward to venue custodian</button>
+                <button type="submit" class="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">Forward to facility custodian</button>
             </form>
         @elseif($stage === 'approved')
             <form method="POST" action="{{ route('igp.coordinate', $request) }}" class="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-swal-confirm data-swal-title="Send the requirements to the client?" data-swal-icon="question" data-swal-confirm-text="Send requirements">

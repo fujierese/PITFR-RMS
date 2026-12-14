@@ -115,7 +115,7 @@
                 </section>
 
                 <section class="usage-report-panel rounded-2xl border border-slate-200 p-5">
-                    <h2 class="mb-4 text-lg font-semibold text-slate-900">Venue usage</h2>
+                    <h2 class="mb-4 text-lg font-semibold text-slate-900">Facility usage</h2>
                     <div class="space-y-2">
                         @forelse($venueUsage as $usage)
                             <a href="{{ $breakdownUrl('venue', $usage['venue']) }}" class="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 hover:bg-blue-50">
@@ -123,7 +123,7 @@
                                 <span class="shrink-0 text-sm font-semibold text-emerald-700">{{ $usage['total_bookings'] }} bookings</span>
                             </a>
                         @empty
-                            <p class="text-sm text-slate-500">No approved venue bookings were found.</p>
+                            <p class="text-sm text-slate-500">No approved facility bookings were found.</p>
                         @endforelse
                     </div>
                 </section>
@@ -196,7 +196,7 @@
                                     <th class="px-3 py-3">Activity / Control #</th>
                                     <th class="px-3 py-3">Requestor / Department</th>
                                     <th class="px-3 py-3">Schedule</th>
-                                    <th class="px-3 py-3">Venue</th>
+                                    <th class="px-3 py-3">Facility</th>
                                     <th class="px-3 py-3">Equipment</th>
                                 </tr>
                             </thead>

@@ -120,7 +120,7 @@ class InactiveAndRenamedResourceTest extends TestCase
 
         $this->gym->update(['is_active' => false]);
         $this->assertSame(
-            'Gymnasium is no longer available for booking. Choose another venue.',
+            'Gymnasium is no longer available for booking. Choose another facility.',
             $service->checkFacilityRequest($candidate, null, true)
         );
 
@@ -142,7 +142,7 @@ class InactiveAndRenamedResourceTest extends TestCase
         Venue::query()->whereKey($this->gym->id)->update(['name' => 'Gymnasium Annex', 'is_active' => false]);
 
         $this->assertSame(
-            'Gymnasium Annex is no longer available for booking. Choose another venue.',
+            'Gymnasium Annex is no longer available for booking. Choose another facility.',
             app(AvailabilityService::class)->checkFacilityRequestForReview($request->fresh())
         );
     }
@@ -163,7 +163,7 @@ class InactiveAndRenamedResourceTest extends TestCase
         $live = $this->makeRequest();
         $this->actingAs($admin)->put(route('supply-office.venues.update', $this->gym), [
             'name' => 'Main Gym', 'custodian_id' => $this->venueCustodian->id, 'capacity' => 500,
-        ])->assertSessionHasErrors(['name' => '"Gymnasium" can\'t be renamed while pending or upcoming requests use it (' . $live->control_number . '). Rename it after they finish, or add a new venue and deactivate this one.']);
+        ])->assertSessionHasErrors(['name' => '"Gymnasium" can\'t be renamed while pending or upcoming requests use it (' . $live->control_number . '). Rename it after they finish, or add a new facility and deactivate this one.']);
         $this->assertSame('Gymnasium', $this->gym->fresh()->name);
 
         // Capacity can still change while the name stays the same.

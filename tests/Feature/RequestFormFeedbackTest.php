@@ -45,7 +45,7 @@ class RequestFormFeedbackTest extends TestCase
         // FRM-01: the official header appears on the printed form only.
         $this->assertStringNotContainsString('Official Request Form', $html);
         $this->assertStringContainsString('Submission checklist', $html);
-        $this->assertStringContainsString('Venue, schedule and equipment are complete', $html);
+        $this->assertStringContainsString('Facility, schedule and equipment are complete', $html);
         $this->assertStringContainsString('data-venue-availability-url', $html);
         $this->assertStringContainsString("input.addEventListener('change', function () {", $html);
         $this->assertStringContainsString('toggleScheduleFields();', $html);
@@ -108,8 +108,8 @@ class RequestFormFeedbackTest extends TestCase
         $this->assertStringNotContainsString('Saved e-signature available', $html);
         $this->assertMatchesRegularExpression('/<div class="venue-schedule mt-4 hidden" data-venue-schedule data-venue-name="Gymnasium">/', $html);
         $this->assertStringContainsString('data-venue-equipment-group data-venue-name="Gymnasium"', $html);
-        $this->assertStringContainsString('Equipment by Venue', $html);
-        $this->assertStringNotContainsString('Required by venue', $html);
+        $this->assertStringContainsString('Equipment by Facility', $html);
+        $this->assertStringNotContainsString('Required by facility', $html);
         $this->assertStringNotContainsString('requested-priority', $html);
         $this->assertStringNotContainsString('name="priority"', $html);
         $this->assertStringNotContainsString('Requested Importance', $html);
@@ -128,7 +128,7 @@ class RequestFormFeedbackTest extends TestCase
         $this->assertSame(1, preg_match('/name="venue_schedules\[Balay Alumni\]\[start_time\]"\s+required/', $html));
         $this->assertSame(1, preg_match('/name="venue_schedules\[Balay Alumni\]\[end_time\]"\s+required/', $html));
         $this->assertSame(2, preg_match_all('/name="venue_schedules\[Balay Alumni\]\[reservation_duration\]" value="(?:specific_time|whole_day)"(?![^>]*disabled)/', $html));
-        $this->assertStringContainsString('Provided with this venue (not a separate equipment request): Sound System, Aircon, Chairs', $html);
+        $this->assertStringContainsString('Provided with this facility (not a separate equipment request): Sound System, Aircon, Chairs', $html);
         $this->assertStringContainsString('data-draft-owner-id="' . $requestor->id . '"', $html);
         $this->assertStringContainsString('data-discard-request-draft', $html);
         $this->assertStringContainsString('data-discard-request-draft', $html);
@@ -147,7 +147,7 @@ class RequestFormFeedbackTest extends TestCase
             ->assertOk()
             ->getContent();
 
-        $this->assertStringContainsString('Provided with this venue (not a separate equipment request): Sound System, Iwata Cooler Fans, Podium, HDMI, Television (CHIC)', $html);
+        $this->assertStringContainsString('Provided with this facility (not a separate equipment request): Sound System, Iwata Cooler Fans, Podium, HDMI, Television (CHIC)', $html);
         foreach (['Sound System', 'Iwata Cooler Fans', 'Podium', 'HDMI', 'Television (CHIC)'] as $equipment) {
             $this->assertStringNotContainsString('name="venue_equipment[Conference Hall &amp; Interaction Center (CHIC)][]" value="' . $equipment . '"', $html);
         }
@@ -235,7 +235,7 @@ class RequestFormFeedbackTest extends TestCase
         $this->assertStringContainsString('placeholder="Enter qty"', $html);
         $this->assertStringNotContainsString('data-quantity-step', $html);
         $this->assertStringContainsString('Balay Alumni has 50 Chairs onsite.', $html);
-        $this->assertStringContainsString('Provided with this venue (not a separate equipment request): Sound System, Aircon, Chairs', $html);
+        $this->assertStringContainsString('Provided with this facility (not a separate equipment request): Sound System, Aircon, Chairs', $html);
         $this->assertStringNotContainsString('name="venue_equipment[Balay Alumni][]" value="Sound System"', $html);
         $this->assertStringNotContainsString('data-name="Aircon" data-venue="Balay Alumni"', $html);
         $this->assertStringNotContainsString('value="Wireless Microphone"', $html);

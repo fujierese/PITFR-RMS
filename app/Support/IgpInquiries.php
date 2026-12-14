@@ -23,7 +23,7 @@ class IgpInquiries
     public const SECTIONS = [
         'new' => [
             'label' => 'New Inquiries',
-            'hint' => 'Review the inquiry details, check that the required information is provided, then forward it to the venue custodian for availability and capacity review.',
+            'hint' => 'Review the inquiry details, check that the required information is provided, then forward it to the facility custodian for availability and capacity review.',
         ],
         'approved' => [
             'label' => 'Approved Requests',

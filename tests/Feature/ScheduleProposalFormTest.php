@@ -82,7 +82,7 @@ class ScheduleProposalFormTest extends TestCase
             ->assertSee('value="Gymnasium" data-revision-venue', false)
             ->assertDontSee('value="Old Hall" data-revision-venue', false)
             ->assertSee('data-revision-calendar', false)
-            ->assertSee('Check venue calendar')
+            ->assertSee('Check facility calendar')
             ->assertSee('name="start_time" value="09:00"', false)
             ->assertDontSee('name="start_time" value="09:00:00"', false);
     }
@@ -123,7 +123,7 @@ class ScheduleProposalFormTest extends TestCase
         $this->actingAs($this->gymCustodian)
             ->from(route('request.show', $this->request))
             ->post(route('custodian.requests.revise'), $this->proposal(['venue' => ['Old Hall']]))
-            ->assertSessionHasErrors(['venue.0' => 'One of the chosen venues is not available for booking.']);
+            ->assertSessionHasErrors(['venue.0' => 'One of the chosen facilities is not available for booking.']);
     }
 
     public function test_a_suggestion_colliding_with_an_approved_booking_is_refused_and_names_the_venue(): void
@@ -163,7 +163,7 @@ class ScheduleProposalFormTest extends TestCase
         $this->actingAs($this->request->requester ?? User::findOrFail($this->request->requested_by_id))
             ->get(route('request.show', $this->request))
             ->assertOk()
-            ->assertSee('Availability of each proposed venue')
+            ->assertSee('Availability of each proposed facility')
             ->assertSee('Available')
             ->assertSee('Check suggested schedule')
             ->assertSee('1:00 PM');

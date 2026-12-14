@@ -20,7 +20,7 @@ class ReconcileRequestData extends Command
         {--fix : Repair what is found (build missing rows, rewrite out-of-date copies)}
         {--id=* : Check only these request IDs}';
 
-    protected $description = 'Check that old request columns agree with venue, item and schedule rows, and optionally repair them';
+    protected $description = 'Check that old request columns agree with facility, item and schedule rows, and optionally repair them';
 
     public function handle(RequestDataReconciler $reconciler): int
     {
@@ -58,12 +58,12 @@ class ReconcileRequestData extends Command
             });
 
         if ($found === []) {
-            $this->info('All requests agree with their venue, item and schedule rows.');
+            $this->info('All requests agree with their facility, item and schedule rows.');
 
             return self::SUCCESS;
         }
 
-        $summary = count($found) . ' request(s) had old columns that disagree with their venue, item or schedule rows'
+        $summary = count($found) . ' request(s) had old columns that disagree with their facility, item or schedule rows'
             . ($fix ? "; {$fixed} fixed." : '. Run "php artisan requests:reconcile --fix" to repair them.');
         $this->warn($summary);
 

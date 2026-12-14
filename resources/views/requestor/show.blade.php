@@ -142,7 +142,7 @@
     if ($isOutsiderWorkflow) {
         $workflowSteps[] = ['label' => 'IGP Verification', 'key' => 'igp_review'];
     }
-    $workflowSteps[] = ['label' => $isOutsiderWorkflow ? 'Venue Custodian Verification' : 'Venue Verification', 'key' => 'venue'];
+    $workflowSteps[] = ['label' => $isOutsiderWorkflow ? 'Facility Custodian Verification' : 'Facility Verification', 'key' => 'venue'];
     $workflowSteps[] = ['label' => 'Supply Office Availability Verification', 'key' => 'supply_office'];
     if ($hasEquipmentReview) {
         $workflowSteps[] = ['label' => 'Equipment Review', 'key' => 'equipment'];
@@ -157,14 +157,14 @@
     $scheduleChanges = $request->revisionHistories()->with('revisedBy')->get();
     $latestScheduleChange = $scheduleChanges->first();
     $venueStage = match (true) {
-        $request->venue_status === 'rejected' => ['state' => 'rejected', 'label' => 'Venue rejected'],
+        $request->venue_status === 'rejected' => ['state' => 'rejected', 'label' => 'Facility rejected'],
         $pendingRevision !== null => ['state' => 'rescheduled', 'label' => 'Suggested new schedule: waiting for response'],
         $request->venue_status === 'needs_reschedule' && $latestScheduleChange?->status === 'rejected' => ['state' => 'warning', 'label' => 'Rescheduling declined'],
         $request->venue_status === 'needs_reschedule' => ['state' => 'warning', 'label' => 'Awaiting Supply Office coordination'],
         $request->venue_status === 'approved' && $latestScheduleChange?->status === 'accepted' => ['state' => 'approved', 'label' => 'Schedule rescheduled and confirmed'],
-        $request->venue_status === 'approved' => ['state' => 'approved', 'label' => 'Venue available'],
-        $latestScheduleChange?->status === 'accepted' => ['state' => 'rescheduled', 'label' => 'Schedule rescheduled: waiting for venue confirmation'],
-        default => ['state' => 'pending', 'label' => 'Waiting for venue confirmation'],
+        $request->venue_status === 'approved' => ['state' => 'approved', 'label' => 'Facility available'],
+        $latestScheduleChange?->status === 'accepted' => ['state' => 'rescheduled', 'label' => 'Schedule rescheduled: waiting for facility confirmation'],
+        default => ['state' => 'pending', 'label' => 'Waiting for facility confirmation'],
     };
     $workflowStepNotes = ['venue' => $venueStage['label']];
     $equipmentReviewers = collect($custodialEndorsements ?? [])->where('resource_type', 'Equipment custodian');
@@ -216,7 +216,7 @@
         $pendingRevision !== null => 'Suggested New Schedule — Waiting for Response',
         $request->venue_status === 'needs_reschedule' => $venueStage['label'] === 'Rescheduling declined' ? 'Rescheduling Declined — Choose Another Schedule' : 'Awaiting Supply Office Coordination',
         $request->status === 'needs_reschedule' && $request->supply_office_review_status === 'unavailable' => 'Awaiting Supply Office Coordination — New Schedule Needed',
-        $request->status === 'rejected' && $request->venue_status === 'rejected' => 'Rejected at Venue Review',
+        $request->status === 'rejected' && $request->venue_status === 'rejected' => 'Rejected at Facility Review',
         $request->status === 'rejected' && $hasAdditionalEquipment && $request->equipment_status === 'rejected' => 'Rejected at Equipment Review',
         $request->status === 'rejected' => 'Rejected at Final Approval',
         $request->status === 'approved' || $request->status === 'completed' => 'Approved',
@@ -238,9 +238,9 @@
         $pendingRevision && ! in_array($pendingRevisionRequesterResponse, ['accepted', 'not_required'], true) => 'The requestor needs to review the suggested schedule.',
         $pendingRevision && $pendingRevisionResponderNames !== '' => 'Waiting for proposal confirmation from: ' . $pendingRevisionResponderNames . '.',
         $pendingRevision => 'Proposal responses are complete; the schedule review will continue.',
-        $request->status === 'needs_reschedule' => 'The requestor needs to update the schedule and resubmit for venue review.',
+        $request->status === 'needs_reschedule' => 'The requestor needs to update the schedule and resubmit for facility review.',
         $request->venue_status === 'needs_reschedule' || $request->supply_office_review_status === 'unavailable' => 'The requestor needs to coordinate an alternative schedule before review can continue.',
-        $request->venue_status !== 'approved' => 'Waiting for the assigned venue custodian to confirm availability.',
+        $request->venue_status !== 'approved' => 'Waiting for the assigned facility custodian to confirm availability.',
         ! $supplyOfficeReviewComplete => 'Waiting for Supply Office availability review.',
         $hasEquipmentReview && ! $equipmentStageComplete => 'Waiting for Equipment Custodian endorsement'
             . ($pendingEquipmentReviewers !== '' ? ': ' . $pendingEquipmentReviewers : '') . '.',
@@ -251,7 +251,7 @@
         if ($request->isAwaitingIgpReview()) {
             $currentWorkflowKey = 'igp_review';
             $workflowStageLabel = $request->outsiderStageLabel();
-            $workflowNextAction = 'Waiting for IGP to review the inquiry and forward it to the venue custodian.';
+            $workflowNextAction = 'Waiting for IGP to review the inquiry and forward it to the facility custodian.';
         } elseif ($request->outsider_stage === 'approved' && $currentWorkflowKey === 'approval') {
             $currentWorkflowKey = 'igp_coordination';
             $workflowStageLabel = $request->outsiderStageLabel();
@@ -303,10 +303,10 @@
     };
     $approvalTone = 'amber';
     $approverTone = 'amber';
-    $currentApprover = 'Venue Custodian';
-    $nextStep = 'Venue Review';
-    $approvalTitle = 'Pending Venue Custodian Approval';
-    $approvalBody = 'The venue custodian is still reviewing this reservation request.';
+    $currentApprover = 'Facility Custodian';
+    $nextStep = 'Facility Review';
+    $approvalTitle = 'Pending Facility Custodian Approval';
+    $approvalBody = 'The facility custodian is still reviewing this reservation request.';
     $approvalTimestamp = null;
     $approvalActorName = null;
     $approvalActorRole = null;
@@ -360,23 +360,23 @@
         };
         $approvalActor = $latestRejection?->user;
         $approvalActorName = $approvalActor?->name ?? match ($rejectedStage) {
-            'venue' => 'Venue Custodian',
+            'venue' => 'Facility Custodian',
             'equipment' => 'Equipment Custodian',
             default => 'Supply Office',
         };
         $approvalActorRole = $approvalActor?->role_label ?? match ($rejectedStage) {
-            'venue' => 'Venue Custodian',
+            'venue' => 'Facility Custodian',
             'equipment' => 'Equipment Custodian',
             default => 'Supply Office',
         };
         $currentApprover = match ($rejectedStage) {
-            'venue' => 'Venue Custodian',
+            'venue' => 'Facility Custodian',
             'equipment' => 'Equipment Custodian',
             default => 'Supply Office',
         };
         $approvalTimestamp = $latestRejection?->occurred_at ?? $request->updated_at;
         $rejectionStageLabel = match ($rejectedStage) {
-            'venue' => 'Venue Review',
+            'venue' => 'Facility Review',
             'equipment' => 'Equipment Review',
             default => 'Final Approval',
         };
@@ -384,14 +384,14 @@
         $approvalBody = 'This reservation request was rejected by ' . $approvalActorName
             . ' (' . $approvalActorRole . ') on ' . $formatApprovalDate($approvalTimestamp) . '.';
     } elseif ($request->venue_status === 'needs_reschedule') {
-        $approvalTitle = 'Venue unavailable — schedule coordination needed';
-        $approvalBody = 'The venue custodian could not confirm the requested schedule. The Supply Office will coordinate an available alternative with you. No custodian approvals have started.';
+        $approvalTitle = 'Facility unavailable — schedule coordination needed';
+        $approvalBody = 'The facility custodian could not confirm the requested schedule. The Supply Office will coordinate an available alternative with you. No custodian approvals have started.';
         $approvalTone = 'rose';
         $currentApprover = 'Supply Office';
         $nextStep = 'Schedule Coordination';
     } elseif ($request->status === 'pending' && $request->isAwaitingIgpReview()) {
         $approvalTitle = 'IGP is reviewing your inquiry';
-        $approvalBody = 'IGP checks the inquiry details, then forwards it to the venue custodian to check availability.';
+        $approvalBody = 'IGP checks the inquiry details, then forwards it to the facility custodian to check availability.';
         $approvalTone = 'amber';
         $currentApprover = 'IGP';
         $nextStep = 'IGP Review';
@@ -409,19 +409,19 @@
         $request->status === 'pending'
         && $request->venue_status === 'pending'
     ) {
-        $approvalTitle = 'Venue is checking your schedule';
-        $approvalBody = 'The venue custodian is checking whether the selected venue is available for your requested date and time.';
+        $approvalTitle = 'Facility is checking your schedule';
+        $approvalBody = 'The facility custodian is checking whether the selected facility is available for your requested date and time.';
         $approvalTone = 'amber';
-        $currentApprover = 'Venue Custodian';
-        $nextStep = 'Venue Check';
+        $currentApprover = 'Facility Custodian';
+        $nextStep = 'Facility Check';
     } elseif (
         $request->status === 'pending'
         && $request->supply_office_review_status === 'pending'
     ) {
         $approvalTitle = 'Supply Office is checking your schedule';
         $approvalBody = !empty($additionalEquipmentItems)
-            ? 'The venue custodian confirmed the venue. The Supply Office is rechecking the venue and requested equipment before custodian approvals begin.'
-            : 'The venue custodian confirmed the venue. The Supply Office is performing the final availability check before final approval.';
+            ? 'The facility custodian confirmed the facility. The Supply Office is rechecking the facility and requested equipment before custodian approvals begin.'
+            : 'The facility custodian confirmed the facility. The Supply Office is performing the final availability check before final approval.';
         $approvalTone = 'amber';
         $currentApprover = 'Supply Office';
         $nextStep = 'Supply Office Check';
@@ -436,7 +436,7 @@
         $nextStep = 'Schedule Coordination';
     } elseif ($request->venue_status === 'approved' && $request->equipment_status === 'approved') {
         $approvalTitle = 'Pending Final Approval';
-        $approvalBody = 'The request has passed venue and equipment review and is awaiting final approval.';
+        $approvalBody = 'The request has passed facility and equipment review and is awaiting final approval.';
         $approvalTone = 'amber';
         $currentApprover = 'Supply Office';
         $nextStep = 'Final Approval';
@@ -449,17 +449,17 @@
     } elseif ($request->venue_status === 'approved' && $request->supply_office_review_status === 'confirmed') {
         $approvalTitle = $hasAdditionalEquipment ? 'Pending Equipment Custodian Approval' : 'Pending Final Approval';
         $approvalBody = $hasAdditionalEquipment
-            ? 'The venue custodian and Supply Office confirmed availability. The assigned equipment custodian is now reviewing this request.'
-            : 'Venue availability is confirmed and the request is awaiting final approval.';
+            ? 'The facility custodian and Supply Office confirmed availability. The assigned equipment custodian is now reviewing this request.'
+            : 'Facility availability is confirmed and the request is awaiting final approval.';
         $approvalTone = 'amber';
         $currentApprover = $hasAdditionalEquipment ? 'Equipment Custodian' : 'Supply Office';
         $nextStep = $hasAdditionalEquipment ? 'Equipment Review' : 'Final Approval';
     } elseif ($request->equipment_status === 'approved') {
-        $approvalTitle = 'Pending Venue Custodian Approval';
-        $approvalBody = 'The equipment has been approved and the venue custodian is still reviewing this request.';
+        $approvalTitle = 'Pending Facility Custodian Approval';
+        $approvalBody = 'The equipment has been approved and the facility custodian is still reviewing this request.';
         $approvalTone = 'amber';
-        $currentApprover = 'Venue Custodian';
-        $nextStep = 'Venue Review';
+        $currentApprover = 'Facility Custodian';
+        $nextStep = 'Facility Review';
     } elseif ($request->venue_status === 'rejected' || $request->equipment_status === 'rejected') {
         $approvalTitle = 'Reservation changes requested';
         $approvalBody = 'A custodian requested changes before this reservation can proceed.';
@@ -512,7 +512,7 @@
 
     $venueConfirmationHistory = $request->histories()
         ->where('action', 'custodian_endorsed')
-        ->where('detail', 'like', 'Venue Availability confirmed by%')
+        ->where(fn ($q) => $q->where('detail', 'like', 'Facility Availability confirmed by%')->orWhere('detail', 'like', 'Venue Availability confirmed by%'))
         ->latest('occurred_at')
         ->first();
     $supplyConfirmationHistory = $request->histories()
@@ -812,7 +812,7 @@
                     <dd class="mt-1 text-slate-900">{{ $pendingRevision->new_start_time ? \Illuminate\Support\Carbon::parse($pendingRevision->new_start_time)->format('g:i A') : '' }} – {{ $pendingRevision->new_end_time ? \Illuminate\Support\Carbon::parse($pendingRevision->new_end_time)->format('g:i A') : '' }}</dd>
                 </div>
                 <div>
-                    <dt class="font-medium text-slate-500">Venue</dt>
+                    <dt class="font-medium text-slate-500">Facility</dt>
                     <dd class="mt-1 text-slate-900">{{ implode(', ', $pendingRevision->new_venue ?? []) }}</dd>
                 </div>
                 <div>
@@ -829,7 +829,7 @@
             @if(! empty($pendingRevisionVenueChecks))
                 {{-- REQ-08: each proposed venue is checked on its own; shown to the requestor and reviewers. --}}
                 <div class="mt-3 rounded-2xl border border-amber-200 bg-white p-4" data-revision-venue-checks>
-                    <p class="text-sm font-semibold text-slate-800">Availability of each proposed venue</p>
+                    <p class="text-sm font-semibold text-slate-800">Availability of each proposed facility</p>
                     <ul class="mt-2 space-y-2">
                         @foreach($pendingRevisionVenueChecks as $venueCheck)
                             <li class="flex flex-wrap items-start justify-between gap-2 text-sm">
@@ -857,7 +857,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    <p class="mt-2 text-xs text-slate-500">Checked now against current bookings. The venue custodian checks again before confirming.</p>
+                    <p class="mt-2 text-xs text-slate-500">Checked now against current bookings. The facility custodian checks again before confirming.</p>
                 </div>
             @endif
             @if($pendingRevision->memorandum_priority && (int) $currentUser->id === (int) $request->requested_by_id && ! $currentUser->isCustodian())
@@ -868,8 +868,8 @@
             @endif
             @if($requestorHasResponded && $proposedVenuesForCustodian->isNotEmpty() && $currentRevisionResponse === 'pending')
                 <div class="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-3">
-                    <p class="text-sm font-semibold text-sky-950">Review the suggested venue schedule</p>
-                    <p class="mt-1 text-sm text-sky-900">Check the proposed date and time in the venue calendar. Availability will be checked again when you confirm.</p>
+                    <p class="text-sm font-semibold text-sky-950">Review the suggested facility schedule</p>
+                    <p class="mt-1 text-sm text-sky-900">Check the proposed date and time in the facility calendar. Availability will be checked again when you confirm.</p>
                     <div class="mt-2 flex flex-wrap gap-2">
                         @foreach($proposedVenuesForCustodian as $venueName)
                             <x-venue-calendar-button
@@ -949,7 +949,7 @@
                     <form method="POST" action="{{ route('request.change.submit', $request->id) }}" class="mt-4 space-y-3">
                         @csrf
                         <label for="change-request-reason" class="block text-sm font-semibold text-slate-700">Why do you need to change this request?</label>
-                        <textarea id="change-request-reason" name="reason" rows="3" minlength="10" maxlength="1000" required class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700" placeholder="Example: I want to change the venue from Gymnasium to CHIC because CHIC is available on the selected date."></textarea>
+                        <textarea id="change-request-reason" name="reason" rows="3" minlength="10" maxlength="1000" required class="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-700" placeholder="Example: I want to change the facility from Gymnasium to CHIC because CHIC is available on the selected date."></textarea>
                         <button type="submit" class="inline-flex items-center justify-center rounded-2xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700">Submit Change Request</button>
                     </form>
                 @endif
@@ -983,7 +983,7 @@
                 <div class="flex items-start justify-between gap-4">
                     <div>
                         <h2 class="text-lg font-semibold text-slate-900">Reschedule Needed</h2>
-                        <p class="text-sm text-slate-600">Choose another venue, date or time. The request then returns to venue review.</p>
+                        <p class="text-sm text-slate-600">Choose another facility, date or time. The request then returns to facility review.</p>
                     </div>
                     <a href="{{ route('requestor.edit', $request->id) }}" class="inline-flex items-center gap-2 rounded-2xl bg-amber-600 text-white px-5 py-3 text-sm font-semibold shadow-sm transition hover:bg-amber-700">
                         Reschedule Request
@@ -1036,7 +1036,7 @@
         @if(\App\Models\FacilityRequest::venueVerificationEnabled() && in_array($request->status, ['pending', 'approved'], true) && count($request->getVenueNames()) > 0)
             {{-- FIX-02: each venue's own custodian verification. --}}
             <section class="mb-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" data-venue-verifications>
-                <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Venue verification</h2>
+                <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Facility verification</h2>
                 <ul class="mt-2 divide-y divide-slate-100 text-sm">
                     @foreach($request->getVenueNames() as $verificationVenue)
                         @php
@@ -1050,7 +1050,7 @@
                             @elseif($request->venue_status === 'approved')
                                 <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">Confirmed</span>
                             @else
-                                <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Waiting for {{ $verificationCustodian?->name ?? 'the venue custodian' }}</span>
+                                <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">Waiting for {{ $verificationCustodian?->name ?? 'the facility custodian' }}</span>
                             @endif
                         </li>
                     @endforeach
@@ -1068,7 +1068,7 @@
             @if(auth()->user()->isCustodianVenue() && $request->status !== 'cancelled' && ! $venueCheckCard)
                 <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-sky-50/70 px-4 py-3">
                     <div>
-                        <p class="text-sm text-slate-600">Check each venue's schedule, then confirm it or suggest a new schedule.</p>
+                        <p class="text-sm text-slate-600">Check each facility's schedule, then confirm it or suggest a new schedule.</p>
                         <div class="mt-2 flex flex-wrap gap-2">
                             @foreach($request->getVenueNames() as $venueName)
                                 @if($assignedVenueNames->contains(mb_strtolower(trim($venueName))))
@@ -1084,7 +1084,7 @@
                                         :facility-request="$request"
                                         :availability-check-url="route('calendar.request-availability-check', $request)"
                                         :availability-group="$availabilityGroup"
-                                        label="Check venue calendar"
+                                        label="Check facility calendar"
                                     />
                                 @endif
                             @endforeach
@@ -1110,9 +1110,9 @@
                     <h2 class="font-semibold">Suggested schedule awaiting confirmation</h2>
                     <p class="mt-1">
                         @if(in_array(($pendingRevisionResponses[(string) $request->requested_by_id] ?? 'pending'), ['accepted', 'not_required'], true))
-                            The requestor has responded. The assigned venue custodian must confirm the suggested schedule before the request can continue.
+                            The requestor has responded. The assigned facility custodian must confirm the suggested schedule before the request can continue.
                         @else
-                            Venue availability review will begin after the requestor responds to the suggested schedule.
+                            Facility availability review will begin after the requestor responds to the suggested schedule.
                         @endif
                     </p>
                 </div>
@@ -1121,8 +1121,8 @@
                     <div class="flex flex-col gap-4">
                         <div class="flex items-center justify-between gap-4">
                             <div>
-                                <h2 class="text-lg font-semibold text-slate-900">{{ $canConfirmVenueAvailability || $canVenueCustodianReschedule ? ($request->venue_status === 'needs_reschedule' ? 'Venue Schedule Update' : 'Check Venue Schedule') : 'Equipment Review' }}</h2>
-                                <p class="text-sm text-slate-500">{{ $canConfirmVenueAvailability || $canVenueCustodianReschedule ? ($request->venue_status === 'needs_reschedule' ? 'The requested schedule is unavailable. Suggest a new date and time for the requester and affected custodians to review.' : 'Check the venue calendar, then confirm whether the requested schedule is available. The Supply Office will review it next. This does not approve the request.') : 'Endorse your assigned equipment if it is available and ready, or decline it with a reason. This does not approve or reject the reservation.' }}</p>
+                                <h2 class="text-lg font-semibold text-slate-900">{{ $canConfirmVenueAvailability || $canVenueCustodianReschedule ? ($request->venue_status === 'needs_reschedule' ? 'Facility Schedule Update' : 'Check Facility Schedule') : 'Equipment Review' }}</h2>
+                                <p class="text-sm text-slate-500">{{ $canConfirmVenueAvailability || $canVenueCustodianReschedule ? ($request->venue_status === 'needs_reschedule' ? 'The requested schedule is unavailable. Suggest a new date and time for the requester and affected custodians to review.' : 'Check the facility calendar, then confirm whether the requested schedule is available. The Supply Office will review it next. This does not approve the request.') : 'Endorse your assigned equipment if it is available and ready, or decline it with a reason. This does not approve or reject the reservation.' }}</p>
                             </div>
                             <span class="px-3 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-700">
                                 Your Review Is Needed
@@ -1130,7 +1130,7 @@
                         </div>
                         @if($venueCheckCard ?? false)
                             <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4" data-venue-check-card>
-                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Requested venue and schedule</p>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Requested facility and schedule</p>
                                 <ul class="mt-2 space-y-1 text-sm text-slate-800">
                                     @foreach($request->getVenueScheduleSummaries() as $summary)
                                         @if($assignedVenueNames->contains(mb_strtolower(trim($summary['venue']))))
@@ -1152,7 +1152,7 @@
                                                 :facility-request="$request"
                                                 :availability-check-url="route('calendar.request-availability-check', $request)"
                                                 :availability-group="$availabilityGroup"
-                                                label="Check venue calendar"
+                                                label="Check facility calendar"
                                             />
                                         @endif
                                     @endforeach
@@ -1163,10 +1163,10 @@
 
                         <div class="flex flex-col gap-3 sm:flex-row">
                             @if($canConfirmVenueAvailability || $canApproveAssignedEquipment)
-                                <form method="POST" action="{{ route('request.custodian.verify', $request->id) }}" data-availability-actions="{{ $canConfirmVenueAvailability ? $availabilityGroup : '' }}" data-availability-confirm="{{ $canConfirmVenueAvailability ? $availabilityGroup : '' }}" class="{{ $canConfirmVenueAvailability ? 'hidden ' : '' }}sm:flex-1" data-swal-confirm data-swal-title="{{ $canConfirmVenueAvailability ? 'Confirm the venue is available?' : 'Endorse this equipment?' }}" data-swal-text="{{ $canConfirmVenueAvailability ? 'The Supply Office will review the request next. It is not approved yet.' : 'You confirm the equipment is available, working and ready. Final approval still rests with the Supply Office.' }}" data-swal-confirm-text="{{ $canConfirmVenueAvailability ? 'Confirm availability' : 'Endorse equipment' }}" data-swal-confirm-color="#059669">
+                                <form method="POST" action="{{ route('request.custodian.verify', $request->id) }}" data-availability-actions="{{ $canConfirmVenueAvailability ? $availabilityGroup : '' }}" data-availability-confirm="{{ $canConfirmVenueAvailability ? $availabilityGroup : '' }}" class="{{ $canConfirmVenueAvailability ? 'hidden ' : '' }}sm:flex-1" data-swal-confirm data-swal-title="{{ $canConfirmVenueAvailability ? 'Confirm the facility is available?' : 'Endorse this equipment?' }}" data-swal-text="{{ $canConfirmVenueAvailability ? 'The Supply Office will review the request next. It is not approved yet.' : 'You confirm the equipment is available, working and ready. Final approval still rests with the Supply Office.' }}" data-swal-confirm-text="{{ $canConfirmVenueAvailability ? 'Confirm availability' : 'Endorse equipment' }}" data-swal-confirm-color="#059669">
                                     @csrf
                                     <button type="submit" class="w-full inline-flex items-center justify-center rounded-2xl bg-emerald-600 text-white px-5 py-3 text-sm font-semibold shadow-sm transition hover:bg-emerald-700">
-                                        {{ $canConfirmVenueAvailability ? 'Confirm venue is available' : 'Endorse Equipment' }}
+                                        {{ $canConfirmVenueAvailability ? 'Confirm facility is available' : 'Endorse Equipment' }}
                                     </button>
                                 </form>
                             @endif
@@ -1247,7 +1247,7 @@
                                 @csrf
                                 <input type="hidden" name="facility_request_id" value="{{ $request->id }}">
                                 <fieldset>
-                                    <legend class="text-sm font-medium text-slate-700">Proposed venue(s)</legend>
+                                    <legend class="text-sm font-medium text-slate-700">Proposed facility(s)</legend>
                                     <div class="mt-2 grid gap-2 sm:grid-cols-2">
                                         @foreach($revisionVenueOptions as $venueOption)
                                             <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
@@ -1258,9 +1258,9 @@
                                     </div>
                                     @php $unavailableRequestedVenues = collect($request->getVenueNames())->filter(fn ($name) => \App\Models\FacilityRequest::matchVenueOption($name, $revisionVenueOptions) === null); @endphp
                                     @if($unavailableRequestedVenues->isNotEmpty())
-                                        <span class="mt-1 block text-xs text-amber-700">Requested but no longer bookable: {{ $unavailableRequestedVenues->implode(', ') }}. Choose another venue.</span>
+                                        <span class="mt-1 block text-xs text-amber-700">Requested but no longer bookable: {{ $unavailableRequestedVenues->implode(', ') }}. Choose another facility.</span>
                                     @endif
-                                    <span class="mt-1 block text-xs text-slate-500">Any active venue can be proposed. A venue assigned to another custodian must also be confirmed by that custodian.</span>
+                                    <span class="mt-1 block text-xs text-slate-500">Any active facility can be proposed. A facility assigned to another custodian must also be confirmed by that custodian.</span>
                                 </fieldset>
                                 @foreach($request->getEquipmentItems() as $equipmentItem)
                                     <input type="hidden" name="equipment[]" value="{{ $equipmentItem }}">
@@ -1268,7 +1268,7 @@
                                 @endforeach
                                 <div>
                                     <h3 class="font-semibold text-amber-950">Propose another schedule</h3>
-                                    <p class="mt-1 text-sm text-amber-900">Change the date, time or venue. The venue custodian checks availability again before confirming.</p>
+                                    <p class="mt-1 text-sm text-amber-900">Change the date, time or facility. The facility custodian checks availability again before confirming.</p>
                                 </div>
                                 <div class="grid gap-3 sm:grid-cols-2">
                                     <label class="text-sm font-medium text-slate-700">New start date
@@ -1286,12 +1286,12 @@
                                     <p class="sm:col-span-2 text-xs text-slate-500">Pick the time from the time picker (hours and minutes). Reservations must start and end after 5:00 AM.</p>
                                 </div>
                                 <div class="rounded-xl border border-sky-200 bg-white p-3" data-revision-calendar data-calendar-embed-url="{{ route('calendar.embed') }}" data-request-id="{{ $request->id }}">
-                                    <p class="text-sm font-semibold text-sky-900">Check venue calendar</p>
-                                    <p class="mt-0.5 text-xs text-slate-500">Opens the calendar for each ticked venue with the dates and times above.</p>
+                                    <p class="text-sm font-semibold text-sky-900">Check facility calendar</p>
+                                    <p class="mt-0.5 text-xs text-slate-500">Opens the calendar for each ticked facility with the dates and times above.</p>
                                     <div class="mt-2 flex flex-wrap gap-2" data-revision-calendar-buttons></div>
                                 </div>
                                 <label class="block text-sm font-medium text-slate-700">Reason for rescheduling
-                                    <textarea name="revision_reason" minlength="10" maxlength="1000" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2" placeholder="Explain why this venue schedule needs to change."></textarea>
+                                    <textarea name="revision_reason" minlength="10" maxlength="1000" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2" placeholder="Explain why this facility schedule needs to change."></textarea>
                                 </label>
                                 <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
                                     <button type="button" id="cancel-venue-reschedule-form" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
@@ -1304,12 +1304,12 @@
                         <div class="grid gap-3 sm:grid-cols-2">
                             @if(auth()->user()->isCustodianVenue())
                                 <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4">
-                                    <p class="text-sm font-semibold text-slate-700">Requested Venue(s)</p>
+                                    <p class="text-sm font-semibold text-slate-700">Requested Facility(s)</p>
                                     <div class="mt-3 flex flex-wrap gap-2">
                                         @forelse($request->getVenueNames() as $venue)
                                             <span class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs">{{ $venue }}</span>
                                         @empty
-                                            <p class="text-xs text-slate-500">No venue requested.</p>
+                                            <p class="text-xs text-slate-500">No facility requested.</p>
                                         @endforelse
                                     </div>
                                 </div>
@@ -1339,7 +1339,7 @@
                                 <h2 class="text-lg font-semibold text-slate-900">Custodian Verification</h2>
                                 <p class="text-sm text-slate-500">
                                     @if(auth()->user()->isCustodianEquipment() && $request->supply_office_review_status !== 'confirmed' && $request->status === 'pending')
-                                        Waiting for venue availability confirmation and Supply Office confirmation. Equipment approval is not open yet.
+                                        Waiting for facility availability confirmation and Supply Office confirmation. Equipment approval is not open yet.
                                     @else
                                         @php
                                             $myDecision = $request->histories()->where('user_id', auth()->user()->id)
@@ -1367,7 +1367,7 @@
                             <p class="text-sm font-semibold text-slate-700">Your endorsement status</p>
                             <p class="mt-2 text-sm text-slate-700">
                                 @if(auth()->user()->isCustodianEquipment() && $request->supply_office_review_status !== 'confirmed' && $request->status === 'pending')
-                                    Venue availability → Supply Office confirmation → Your equipment review
+                                    Facility availability → Supply Office confirmation → Your equipment review
                                 @else
                                     Completed
                                 @endif
@@ -1428,17 +1428,17 @@
                 <div class="flex flex-col gap-4">
                     <div>
                         @if($adminVenuePending)
-                            <h2 class="text-lg font-semibold text-slate-900">Venue Schedule Check</h2>
-                            <p class="text-sm text-slate-500">Waiting for the assigned Venue Custodian to confirm availability.</p>
+                            <h2 class="text-lg font-semibold text-slate-900">Facility Schedule Check</h2>
+                            <p class="text-sm text-slate-500">Waiting for the assigned Facility Custodian to confirm availability.</p>
                         @elseif($adminSupplyPending)
                             <h2 class="text-lg font-semibold text-slate-900">Supply Office Review</h2>
-                            <p class="text-sm text-slate-500">The venue is confirmed. Supply Office staff must check for schedule conflicts, then confirm or mark it unavailable.</p>
+                            <p class="text-sm text-slate-500">The facility is confirmed. Supply Office staff must check for schedule conflicts, then confirm or mark it unavailable.</p>
                         @elseif($adminEquipmentPending)
                             <h2 class="text-lg font-semibold text-slate-900">Equipment Review</h2>
                             <p class="text-sm text-slate-500">Waiting for assigned equipment custodians: {{ $pendingCustodianNames ?: 'No pending custodian listed' }}.</p>
                         @elseif($adminFinalReady && auth()->user()->isFinalApprover())
                             <h2 class="text-lg font-semibold text-slate-900">Final Approval</h2>
-                            <p class="text-sm text-slate-500">All required venue, Supply Office, and equipment stages are complete.</p>
+                            <p class="text-sm text-slate-500">All required facility, Supply Office, and equipment stages are complete.</p>
                         @elseif($adminFinalReady)
                             <h2 class="text-lg font-semibold text-slate-900">Awaiting Final Approval</h2>
                             <p class="text-sm text-slate-500">Supply Office review is complete. The designated final approver will decide.</p>
@@ -1495,7 +1495,7 @@
                                 <button type="button" data-availability-conflict-action="admin-supply-availability-{{ $request->id }}" data-open-supply-suggestion class="sm:col-span-2 hidden w-full items-center justify-center rounded-2xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white hover:bg-amber-700">
                                     Suggest a New Schedule
                                 </button>
-                                <form method="POST" action="{{ route('supply-office.requests.availability-review') }}" data-availability-confirm="admin-supply-availability-{{ $request->id }}" data-swal-confirm data-swal-title="Confirm venue availability?" data-swal-loading-text="Confirming availability..." class="hidden sm:col-span-2">
+                                <form method="POST" action="{{ route('supply-office.requests.availability-review') }}" data-availability-confirm="admin-supply-availability-{{ $request->id }}" data-swal-confirm data-swal-title="Confirm facility availability?" data-swal-loading-text="Confirming availability..." class="hidden sm:col-span-2">
                                     @csrf
                                     <input type="hidden" name="id" value="{{ $request->id }}">
                                     <input type="hidden" name="decision" value="available">
@@ -1505,7 +1505,7 @@
                                             <p class="mt-1 text-xs">IGP then informs the client of the payment and other requirements. The reservation is confirmed only after they are completed.</p>
                                             <label for="outsider_hold_until_{{ $request->id }}" class="mt-2 block text-xs font-semibold">Hold the schedule until (optional requirements deadline)</label>
                                             <input id="outsider_hold_until_{{ $request->id }}" type="date" name="outsider_hold_until" min="{{ now()->toDateString() }}" value="{{ old('outsider_hold_until') }}" class="mt-1 rounded-lg border border-sky-300 bg-white px-2 py-1 text-sm">
-                                            <p class="mt-1 text-xs">While held, internal requests cannot book this venue and time. Leave blank for no hold.</p>
+                                            <p class="mt-1 text-xs">While held, internal requests cannot book this facility and time. Leave blank for no hold.</p>
                                         </div>
                                     @endif
                                     @if($request->is_emergency)
@@ -1516,7 +1516,7 @@
                                         @if($urgentApprovedOverlaps->isNotEmpty())
                                             <div class="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                                                 <p class="font-semibold">Overlaps approved reservation(s): {{ $urgentApprovedOverlaps->pluck('control_number')->implode(', ') }}</p>
-                                                <p class="mt-1 text-xs">Urgency does not decide the venue. Continue only if this activity is better suited to the venue; you will then resolve the other reservation (alternative venue, new schedule or decline). Otherwise suggest a new schedule for this urgent request.</p>
+                                                <p class="mt-1 text-xs">Urgency does not decide the facility. Continue only if this activity is better suited to the facility; you will then resolve the other reservation (alternative facility, new schedule or decline). Otherwise suggest a new schedule for this urgent request.</p>
                                                 <label class="mt-2 flex items-center gap-2 font-medium">
                                                     <input type="checkbox" name="urgent_conflict_reviewed" value="1" class="rounded border-amber-400">
                                                     I reviewed the overlap and want to continue
@@ -1533,7 +1533,7 @@
                                         {{-- Part 2: decided by the venue custodian; the Supply Office cannot approve it. --}}
                                         <p class="mb-3 rounded-xl border {{ $request->capacityExceptionResolved() ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-200 bg-amber-50 text-amber-900' }} p-3 text-sm" data-capacity-status>
                                             Capacity exception ({{ implode(', ', array_keys($request->capacityExceptionVenues())) }}):
-                                            {{ $request->capacityExceptionResolved() ? 'approved by the venue custodian.' : 'waiting for the venue custodian. Availability cannot be confirmed until it is approved.' }}
+                                            {{ $request->capacityExceptionResolved() ? 'approved by the facility custodian.' : 'waiting for the facility custodian. Availability cannot be confirmed until it is approved.' }}
                                         </p>
                                     @endif
                                     <button type="submit" class="w-full inline-flex items-center justify-center rounded-2xl bg-emerald-600 text-white px-5 py-3 text-sm font-semibold hover:bg-emerald-700">
@@ -1542,7 +1542,7 @@
                                 </form>
                                 @endif
                             @elseif($adminVenuePending)
-                                <div class="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">No Supply Office action is available before the Venue Custodian confirms.</div>
+                                <div class="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">No Supply Office action is available before the Facility Custodian confirms.</div>
                             @elseif($adminEquipmentPending)
                                 <div class="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
                                     @if($request->equipment_status === 'rejected')
@@ -1564,7 +1564,7 @@
                                 </div>
                             @elseif($adminFinalReady && auth()->user()->isFinalApprover() && ($supplyDecisions['approve_blocked'] ?? false))
                                 <div class="sm:col-span-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900" data-approve-blocked>
-                                    Approval is not available: this request overlaps approved reservation {{ $supplyDecisions['pending_conflicts']->pluck('control_number')->implode(', ') }}. Suggest a new schedule or assign another venue.
+                                    Approval is not available: this request overlaps approved reservation {{ $supplyDecisions['pending_conflicts']->pluck('control_number')->implode(', ') }}. Suggest a new schedule or assign another facility.
                                 </div>
                             @elseif($adminFinalReady && auth()->user()->isFinalApprover())
                                 @if($approvalCutoffReason)
@@ -1607,7 +1607,7 @@
                             </div>
                             <input type="hidden" name="facility_request_id" value="{{ $request->id }}">
                             <fieldset>
-                                    <legend class="text-sm font-medium text-slate-700">Proposed venue(s)</legend>
+                                    <legend class="text-sm font-medium text-slate-700">Proposed facility(s)</legend>
                                     <div class="mt-2 grid gap-2 sm:grid-cols-2">
                                         @foreach($revisionVenueOptions as $venueOption)
                                             <label class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
@@ -1618,9 +1618,9 @@
                                     </div>
                                     @php $unavailableRequestedVenues = collect($request->getVenueNames())->filter(fn ($name) => \App\Models\FacilityRequest::matchVenueOption($name, $revisionVenueOptions) === null); @endphp
                                     @if($unavailableRequestedVenues->isNotEmpty())
-                                        <span class="mt-1 block text-xs text-amber-700">Requested but no longer bookable: {{ $unavailableRequestedVenues->implode(', ') }}. Choose another venue.</span>
+                                        <span class="mt-1 block text-xs text-amber-700">Requested but no longer bookable: {{ $unavailableRequestedVenues->implode(', ') }}. Choose another facility.</span>
                                     @endif
-                                    <span class="mt-1 block text-xs text-slate-500">Select every venue that should be part of the new schedule. Each venue is checked on its own.</span>
+                                    <span class="mt-1 block text-xs text-slate-500">Select every facility that should be part of the new schedule. Each facility is checked on its own.</span>
                                 </fieldset>
                             @foreach($equipmentItems as $equipmentItem)
                                 <input type="hidden" name="equipment[]" value="{{ $equipmentItem }}">
@@ -1642,8 +1642,8 @@
                                 <p class="sm:col-span-2 text-xs text-slate-500">Pick the time from the time picker (hours and minutes). Reservations must start and end after 5:00 AM.</p>
                             </div>
                             <div class="rounded-xl border border-sky-200 bg-white p-3" data-revision-calendar data-calendar-embed-url="{{ route('calendar.embed') }}" data-request-id="{{ $request->id }}">
-                                    <p class="text-sm font-semibold text-sky-900">Check venue calendar</p>
-                                    <p class="mt-0.5 text-xs text-slate-500">Opens the calendar for each ticked venue with the dates and times above.</p>
+                                    <p class="text-sm font-semibold text-sky-900">Check facility calendar</p>
+                                    <p class="mt-0.5 text-xs text-slate-500">Opens the calendar for each ticked facility with the dates and times above.</p>
                                     <div class="mt-2 flex flex-wrap gap-2" data-revision-calendar-buttons></div>
                                 </div>
                             <label class="block text-sm font-medium text-slate-700">Reason for rescheduling
@@ -1715,7 +1715,7 @@
                                                 @foreach($items as $endorsementItem)
                                                     <li class="flex items-start justify-between gap-2 text-sm text-slate-700" data-endorsement-item="{{ $endorsementItem['label'] }}" data-endorsement-status="{{ $endorsementItem['status'] }}">
                                                         <span class="min-w-0">
-                                                            {{ $role === \App\Support\CustodialEndorsements::VENUE ? 'Venue: ' : '' }}{{ $endorsementItem['label'] }}
+                                                            {{ $role === \App\Support\CustodialEndorsements::VENUE ? 'Facility: ' : '' }}{{ $endorsementItem['label'] }}
                                                             @if($endorsementItem['note'])
                                                                 <span class="block text-xs text-slate-500">{{ $endorsementItem['note'] }}</span>
                                                             @endif
@@ -1833,7 +1833,7 @@
                         <dd class="mt-1 whitespace-pre-line break-words text-sm text-slate-800">{{ $request->purpose ?: $request->notes ?: 'No purpose details provided.' }}</dd>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 sm:col-span-2 lg:col-span-3">
-                        <dt class="text-xs font-medium text-slate-500">Venue &amp; Schedule</dt>
+                        <dt class="text-xs font-medium text-slate-500">Facility &amp; Schedule</dt>
                         <dd class="mt-2 space-y-3">
                             @forelse($venueScheduleSummaries as $schedule)
                                 <div class="flex flex-col gap-1 border-b border-slate-200 pb-3 last:border-0 last:pb-0 sm:flex-row sm:items-baseline sm:justify-between">
@@ -1841,7 +1841,7 @@
                                     <span class="text-sm text-slate-600">{{ $schedule['label'] }} | {{ $schedule['duration'] }}</span>
                                 </div>
                             @empty
-                                <span class="text-sm text-slate-500">{{ implode(', ', $venueNames) ?: 'Venue or schedule not specified' }}</span>
+                                <span class="text-sm text-slate-500">{{ implode(', ', $venueNames) ?: 'Facility or schedule not specified' }}</span>
                             @endforelse
                         </dd>
                     </div>
@@ -1864,8 +1864,8 @@
                     @if(!empty($venueIncludedEquipment))
                         <div>
                             <div class="mb-3 flex flex-wrap items-center gap-2">
-                                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-700">Provided with venue</span>
-                                <p class="text-xs text-slate-500">Comes with the venue; not taken from the equipment inventory. Its custodian is informed.</p>
+                                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-700">Provided with facility</span>
+                                <p class="text-xs text-slate-500">Comes with the facility; not taken from the equipment inventory. Its custodian is informed.</p>
                             </div>
                             <div class="grid gap-3 md:grid-cols-2">
                                 @foreach($venueIncludedEquipment as $venueName => $venueEquipment)
@@ -1888,7 +1888,7 @@
                         <div>
                             <div class="mb-3 flex flex-wrap items-center gap-2">
                                 <span class="rounded-full bg-violet-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-violet-700">Additional requested</span>
-                                <p class="text-xs text-slate-500">Requested beyond what the venue provides.</p>
+                                <p class="text-xs text-slate-500">Requested beyond what the facility provides.</p>
                             </div>
                             <dl class="divide-y divide-violet-100 rounded-xl border border-violet-200 bg-violet-50/60 px-4">
                                 @foreach($additionalEquipmentItems as $e)
@@ -1923,13 +1923,13 @@
                 <div class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
                     <div class="space-y-2">
                     @if($request->venue_notes)
-                        <p><span class="font-semibold text-slate-900">Venue Notes:</span> {{ $request->venue_notes }}</p>
+                        <p><span class="font-semibold text-slate-900">Facility Notes:</span> {{ $request->venue_notes }}</p>
                     @endif
                     @if($request->equipment_notes)
                         <p><span class="font-semibold text-slate-900">Equipment Notes:</span> {{ $request->equipment_notes }}</p>
                     @endif
                     @if($request->other_venue)
-                        <p><span class="font-semibold text-slate-900">Other Venue:</span> {{ $request->other_venue }}</p>
+                        <p><span class="font-semibold text-slate-900">Other Facility:</span> {{ $request->other_venue }}</p>
                     @endif
                     @if($request->is_emergency && $request->emergency_justification)
                         <p><span class="font-semibold text-amber-700">Urgent Processing Reason:</span> {{ $request->emergency_justification }}</p>
@@ -2021,7 +2021,7 @@
                         <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                             <p class="text-sm font-semibold text-slate-900">{{ match ($decisionEntry->action) {
                                 'reservation_affected' => 'Reservation affected',
-                                'alternative_venue_assigned' => 'Alternative venue assigned',
+                                'alternative_venue_assigned' => 'Alternative facility assigned',
                                 'reservation_rescheduled' => 'Reservation rescheduled',
                                 'final_rejected' => 'Reservation declined',
                                 default => 'Revision requested',
@@ -2214,7 +2214,7 @@
             if (venues.length === 0) {
                 const note = document.createElement('span');
                 note.className = 'text-xs text-slate-500';
-                note.textContent = 'Select a venue to check its calendar.';
+                note.textContent = 'Select a facility to check its calendar.';
                 container.appendChild(note);
                 return;
             }
@@ -2250,7 +2250,7 @@
     const requireRevisionVenue = (form, feedback) => {
         if (!form || form.querySelector('[data-revision-venue]:checked')) return true;
         if (feedback) {
-            feedback.textContent = 'Choose at least one venue.';
+            feedback.textContent = 'Choose at least one facility.';
             feedback.className = 'rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800';
         }
         return false;
@@ -2363,7 +2363,7 @@
             title: 'Send this suggested schedule?',
             text: [
                 `Request: ${rescheduleForm.dataset.requestControlNumber}`,
-                `Venue${selectedVenues.length === 1 ? '' : 's'}: ${selectedVenues.join(', ')}`,
+                `${selectedVenues.length === 1 ? 'Facility' : 'Facilities'}: ${selectedVenues.join(', ')}`,
                 `Schedule: ${rescheduleForm.querySelector('[name="start_date"]').value} to ${rescheduleForm.querySelector('[name="end_date"]').value}`,
                 `Time: ${rescheduleForm.querySelector('[name="start_time"]').value}–${rescheduleForm.querySelector('[name="end_time"]').value}`,
                 'The current booking stays active until all required people confirm.'

@@ -28,7 +28,7 @@
                             @if(!empty($user->additional_roles))
                                 <span class="mt-1 block text-xs text-slate-500">
                                 Additional: {{ collect($user->additional_roles)->map(fn (string $role): string => match ($role) {
-                                    'custodian-venue' => 'Venue custodian',
+                                    'custodian-venue' => 'Facility custodian',
                                         'custodian-equipment' => 'Equipment custodian',
                                         default => $role,
                                     })->join(', ') }}
@@ -124,7 +124,7 @@
                                                     <select name="role" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm" required>
                                                         @foreach([
                                                             'requestor' => 'Requestor',
-                                                            'custodian-venue' => 'Venue Custodian',
+                                                            'custodian-venue' => 'Facility Custodian',
                                                             'custodian-equipment' => 'Equipment Custodian',
                                                             'supply_office' => 'Supply Office Personnel',
                                                             'igp' => 'IGP Personnel',
@@ -140,7 +140,7 @@
                                                             ][$user->role] }}</option>
                                                         @endif
                                                     </select>
-                                                    <span class="mt-1 block text-xs font-normal text-slate-500">Choose Requestor for someone who submits requests, then select their category below. Choose a custodian role only for venue or equipment custodians.</span>
+                                                    <span class="mt-1 block text-xs font-normal text-slate-500">Choose Requestor for someone who submits requests, then select their category below. Choose a custodian role only for facility or equipment custodians.</span>
                                                 @endif
                                             </label>
                                             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 sm:col-span-2 lg:col-span-3">
@@ -148,7 +148,7 @@
                                                 <p class="text-sm font-medium text-slate-700">Additional custodian access</p>
                                                 <p class="mt-1 text-xs text-slate-500">Use this when a Supply Office staff member also serves as a custodian.</p>
                                                 <div class="mt-3 flex flex-wrap gap-4">
-                                                    @foreach(['custodian-venue' => 'Venue custodian', 'custodian-equipment' => 'Equipment custodian'] as $additionalRole => $additionalRoleLabel)
+                                                    @foreach(['custodian-venue' => 'Facility custodian', 'custodian-equipment' => 'Equipment custodian'] as $additionalRole => $additionalRoleLabel)
                                                         <label class="inline-flex items-center gap-2 text-sm text-slate-700">
                                                             <input type="checkbox" name="additional_roles[]" value="{{ $additionalRole }}"
                                                                 @checked(in_array($additionalRole, (array) old('additional_roles', array_merge($user->additional_roles ?? [], in_array($user->role, ['custodian-venue', 'custodian-equipment'], true) ? [$user->role] : [])), true))
@@ -289,7 +289,7 @@
                                             outsider: 'Outsider account',
                                             staff: 'Staff account',
                                             custodian: 'Custodian account',
-                                            'custodian-venue': 'Venue Custodian account',
+                                            'custodian-venue': 'Facility Custodian account',
                                             'custodian-equipment': 'Equipment Custodian account',
                                             facility_admin: 'Facility administrator account',
                                             admin: 'Administrator account',

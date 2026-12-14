@@ -90,7 +90,7 @@ class CustodianAlternateAuthorizationTest extends TestCase
             ->assertSee('Custodian Workspace')
             ->assertSee('Welcome, ' . ($custodian->first_name ?: $custodian->name))
             ->assertSee('Waiting for Review')
-            ->assertDontSee('Search requests, venues, equipment')
+            ->assertDontSee('Search requests, facilities, equipment')
             ->assertDontSee('name="search"', false)
             ->assertSee('data-calendar-today-link', false)
             ->assertSee('href="' . $todayCalendarUrl . '"', false)
@@ -98,7 +98,7 @@ class CustodianAlternateAuthorizationTest extends TestCase
             ->assertSee('1 waiting')
             ->assertSee('Venue check waiting')
             ->assertSee('Availability check required')
-            ->assertDontSee('Awaiting venue &amp; equipment review', false)
+            ->assertDontSee('Awaiting facility &amp; equipment review', false)
             ->assertSee('Upcoming &amp; Active Reservations', false)
             ->assertSee('Approved future booking')
             ->assertDontSee('Upcoming Requests');
@@ -216,15 +216,15 @@ class CustodianAlternateAuthorizationTest extends TestCase
 
         $response->assertOk()
             ->assertViewIs('custodian.dashboard')
-            ->assertSee('Venue schedules')
+            ->assertSee('Facility schedules')
             ->assertSee('Equipment requested')
             ->assertSee('Wireless Microphone')
             ->assertSee('× 2', false)
             ->assertSee('× 1', false)
-            ->assertSee('Your venue');
+            ->assertSee('Your facility');
 
         $html = $response->getContent();
-        $scheduleSectionPosition = strpos($html, 'Venue schedules');
+        $scheduleSectionPosition = strpos($html, 'Facility schedules');
         $courtPosition = strpos($html, 'Covered Court', $scheduleSectionPosition);
         $chicPosition = strpos($html, 'Conference Hall', $scheduleSectionPosition);
         $this->assertNotFalse($courtPosition);
@@ -234,7 +234,7 @@ class CustodianAlternateAuthorizationTest extends TestCase
         $listResponse = $this->get(route('custodian.index', ['filter' => 'all']));
         $listResponse->assertOk()
             ->assertViewIs('custodian.index')
-            ->assertSee('Venue schedules and requested equipment')
+            ->assertSee('Facility schedules and requested equipment')
             ->assertSee('Equipment requested')
             ->assertSee('Wireless Microphone')
             ->assertSee('× 2', false);
@@ -273,11 +273,11 @@ class CustodianAlternateAuthorizationTest extends TestCase
 
         $response->assertOk()
             ->assertSee('bg-slate-50', false)
-            ->assertSee('Assigned Venues')
+            ->assertSee('Assigned Facilities')
             ->assertSee('text-slate-600', false)
             ->assertSee('text-slate-900', false)
-            ->assertSee('venue assigned')
-            ->assertSee('Assigned venue:')
+            ->assertSee('facility assigned')
+            ->assertSee('Assigned facility:')
             ->assertSee('bg-emerald-50', false);
     }
 
@@ -293,11 +293,11 @@ class CustodianAlternateAuthorizationTest extends TestCase
         $venueOnlyResponse = $this->actingAs($custodian)->get(route('custodian.assignments'));
 
         $venueOnlyResponse->assertOk()
-            ->assertSee('Assigned Venues')
+            ->assertSee('Assigned Facilities')
             ->assertSee('Total Assignments')
             ->assertDontSee('Assigned Equipment')
             ->assertDontSee('0 total')
-            ->assertSee('Venue name')
+            ->assertSee('Facility name')
             ->assertSee('Capacity')
             ->assertSee('Conference Hall & Interaction Center (CHIC)');
 
@@ -311,7 +311,7 @@ class CustodianAlternateAuthorizationTest extends TestCase
         $bothResourcesResponse = $this->get(route('custodian.assignments'));
 
         $bothResourcesResponse->assertOk()
-            ->assertSee('Assigned Venues')
+            ->assertSee('Assigned Facilities')
             ->assertSee('Assigned Equipment')
             ->assertSee('Total Assignments')
             ->assertSee('Equipment name')
@@ -334,7 +334,7 @@ class CustodianAlternateAuthorizationTest extends TestCase
         $response->assertOk()
             ->assertSee('Assigned Equipment')
             ->assertSee('Total Assignments')
-            ->assertDontSee('Assigned Venues')
+            ->assertDontSee('Assigned Facilities')
             ->assertDontSee('0 total');
     }
 
@@ -345,7 +345,7 @@ class CustodianAlternateAuthorizationTest extends TestCase
         $response = $this->actingAs($custodian)->get(route('custodian.assignments'));
 
         $response->assertOk()
-            ->assertDontSee('Assigned Venues')
+            ->assertDontSee('Assigned Facilities')
             ->assertDontSee('Assigned Equipment')
             ->assertDontSee('0 total')
             ->assertSee('No resources are currently assigned to you.')

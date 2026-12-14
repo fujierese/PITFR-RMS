@@ -59,7 +59,7 @@ final class ActivityStatus
     {
         $a = strtolower($action);
         if ($a === 'custodian_endorsed') {
-            return str_starts_with(ltrim($detail), 'Venue') ? 'Venue Availability Verified' : 'Equipment Request Endorsed';
+            return (str_starts_with(ltrim($detail), 'Facility') || str_starts_with(ltrim($detail), 'Venue')) ? 'Facility Availability Verified' : 'Equipment Request Endorsed';
         }
         if ($a === 'equipment_returned') {
             return match (true) {
@@ -81,7 +81,7 @@ final class ActivityStatus
             'availability_confirmed' => 'Reservation Availability Verified',
             'capacity_exception_approved' => 'Capacity Exception Approved',
             'capacity_exception_not_approved' => 'Capacity Exception Not Approved',
-            'capacity_alternative_accepted' => 'Alternative Venue Accepted',
+            'capacity_alternative_accepted' => 'Alternative Facility Accepted',
             'final_approved', 'approved' => 'Reservation Approved',
             'final_rejected' => 'Reservation Rejected',
             'proposal_overdue' => 'Final Copy Submission Overdue',

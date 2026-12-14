@@ -1175,7 +1175,7 @@
                                 <span class="field-value">{{ $request->expected_participants ?: 'N/A' }}</span>
                             </div>
                             <div style="grid-column: span 2;">
-                                <span class="field-label">Venue Schedule(s):</span>
+                                <span class="field-label">Facility Schedule(s):</span>
                                 <span class="field-value">
                                     @forelse ($venueScheduleSummaries as $schedule)
                                         <span class="block">{{ $schedule['venue'] }}: {{ $schedule['label'] }}</span>
@@ -1188,7 +1188,7 @@
 
                         <div class="resources-row">
                             <div class="resource-column">
-                                <span class="title">Facility / Venue</span>
+                                <span class="title">Facility</span>
                                 <div class="plain-list">
                                     @forelse ($venueNames as $venueName)
                                         <span>{{ trim($venueName) }}</span>
@@ -1240,7 +1240,7 @@
 
                         <div class="approval-row">
                             <div class="approval-panel">
-                                <span class="title">Recommending Approval (Venue)</span>
+                                <span class="title">Recommending Approval (Facility)</span>
                                 <div class="approval-list">
                                     @if($request->venue_status === 'approved' && $approvalRecords['venue'] !== [])
                                         @foreach($approvalRecords['venue'] as $record)

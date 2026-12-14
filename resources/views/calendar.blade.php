@@ -298,8 +298,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     window.approveVenue = function(eventId) {
         Swal.fire({
-            title: 'Approve Venue',
-            text: 'Are you sure you want to approve the venue for this request?',
+            title: 'Approve Facility',
+            text: 'Are you sure you want to approve the facility for this request?',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonText: 'Yes, Approve it!',
@@ -316,8 +316,8 @@ document.addEventListener('DOMContentLoaded', function() {
 
     window.rejectVenue = function(eventId) {
         Swal.fire({
-            title: 'Reject Venue',
-            text: 'Are you sure you want to reject the venue for this request?',
+            title: 'Reject Facility',
+            text: 'Are you sure you want to reject the facility for this request?',
             icon: 'question',
             showCancelButton: true,
             confirmButtonText: 'Yes, Reject it!',

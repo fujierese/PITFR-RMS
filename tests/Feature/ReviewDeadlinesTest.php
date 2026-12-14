@@ -75,7 +75,7 @@ class ReviewDeadlinesTest extends TestCase
 
         Notification::assertSentToTimes($this->venueCustodian, RequestStatusChanged::class, 1);
         Notification::assertSentTo($this->venueCustodian, RequestStatusChanged::class,
-            fn (RequestStatusChanged $n): bool => $n->status === 'review_reminder' && str_contains($n->notes, 'venue confirmation'));
+            fn (RequestStatusChanged $n): bool => $n->status === 'review_reminder' && str_contains($n->notes, 'facility confirmation'));
         Notification::assertNotSentTo($this->supplyOffice, RequestStatusChanged::class);
     }
 

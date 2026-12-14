@@ -54,7 +54,7 @@ final class VenueLifecycle
                 . 'They were kept and noted; pending ones cannot be approved while it is disabled'
                 . ($approved ? ", and {$approved} approved booking(s) need the Supply Office to confirm or reschedule them." : '.'),
             'reassigned' => "{$venue->name} has {$bookings->count()} pending or upcoming booking(s) (" . self::controlNumberList($bookings) . '). '
-                . 'The new custodian was told; venue confirmations given by the previous custodian were reopened.',
+                . 'The new custodian was told; facility confirmations given by the previous custodian were reopened.',
             default => null,
         };
     }
@@ -75,8 +75,8 @@ final class VenueLifecycle
                     ? "{$venue->name} was re-enabled{$by}."
                     : "{$venue->name} was disabled{$by}. This booking was kept. "
                         . ($booking->status === 'approved'
-                            ? 'The Supply Office should confirm it or propose another venue or schedule.'
-                            : 'It cannot be approved while the venue is disabled.'),
+                            ? 'The Supply Office should confirm it or propose another facility or schedule.'
+                            : 'It cannot be approved while the facility is disabled.'),
                 $actor?->id,
             );
         }
@@ -105,7 +105,7 @@ final class VenueLifecycle
         try {
             $venue->custodian?->notify(new VenueCustodianAssigned($venue, $bookings->count(), self::controlNumberList($bookings, 10)));
         } catch (\Throwable $exception) {
-            Log::warning('REQ-20: could not notify the new venue custodian: ' . $exception->getMessage());
+            Log::warning('REQ-20: could not notify the new facility custodian: ' . $exception->getMessage());
         }
     }
 
@@ -142,7 +142,7 @@ final class VenueLifecycle
                 $recipient->notify($notification);
             }
         } catch (\Throwable $exception) {
-            Log::warning('REQ-20: could not notify users of the venue change: ' . $exception->getMessage());
+            Log::warning('REQ-20: could not notify users of the facility change: ' . $exception->getMessage());
         }
     }
 }

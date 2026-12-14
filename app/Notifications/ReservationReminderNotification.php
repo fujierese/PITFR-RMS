@@ -42,7 +42,7 @@ class ReservationReminderNotification extends Notification implements ShouldQueu
             ->greeting('Hello ' . ($notifiable->name ?? 'there') . '!')
             ->line('This is a reminder for reservation ' . $this->facilityRequest->control_number . ' ' . $label . '.')
             ->line('Activity: ' . $this->facilityRequest->name_of_activity)
-            ->line('Venue: ' . implode(', ', $this->facilityRequest->getVenueNames()))
+            ->line('Facility: ' . implode(', ', $this->facilityRequest->getVenueNames()))
             ->line('Scheduled for: ' . $this->scheduledFor->format('F j, Y g:i A'))
             ->action('View Reservation', url('/request/' . $this->facilityRequest->id));
     }

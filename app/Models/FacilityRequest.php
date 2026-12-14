@@ -384,7 +384,7 @@ class FacilityRequest extends Model
         $this->loadMissing(['providedEquipment.requestVenue.venue', 'providedEquipment.equipment']);
         $result = [];
         foreach ($this->getRelation('providedEquipment') as $row) {
-            $venue = $row->requestVenue?->resolvedName() ?: 'Venue';
+            $venue = $row->requestVenue?->resolvedName() ?: 'Facility';
             $result[$venue][$row->resolvedName()] = (int) $row->quantity;
         }
 
@@ -508,7 +508,7 @@ class FacilityRequest extends Model
                 ])->save();
                 $request->addHistory(
                     'venue_endorsement_reopened',
-                    "The custodian of {$venue->name} changed. The earlier venue confirmation no longer counts; the new custodian must confirm it.",
+                    "The custodian of {$venue->name} changed. The earlier facility confirmation no longer counts; the new custodian must confirm it.",
                 );
             });
     }
@@ -846,7 +846,7 @@ class FacilityRequest extends Model
     public function digitalApprovalRecords(): array
     {
         $stageDefaults = [
-            'venue' => ['role' => 'Venue Custodian', 'action' => 'Endorsed'],
+            'venue' => ['role' => 'Facility Custodian', 'action' => 'Endorsed'],
             'equipment' => ['role' => 'Equipment Custodian', 'action' => 'Endorsed'],
             'final' => ['role' => 'Supply Office', 'action' => 'Approved'],
         ];
@@ -983,7 +983,7 @@ class FacilityRequest extends Model
 
             $history = $this->histories()
                 ->where('action', 'custodian_endorsed')
-                ->where('detail', 'like', '%Venue request%')
+                ->where(fn ($q) => $q->where('detail', 'like', '%Venue request%')->orWhere('detail', 'like', '%Facility request%'))
                 ->latest('occurred_at')
                 ->first();
 
@@ -1060,7 +1060,7 @@ class FacilityRequest extends Model
 
             $history = $this->histories()
                 ->where('action', 'custodian_endorsed')
-                ->where('detail', 'like', '%Venue request%')
+                ->where(fn ($q) => $q->where('detail', 'like', '%Venue request%')->orWhere('detail', 'like', '%Facility request%'))
                 ->latest('occurred_at')
                 ->first();
 

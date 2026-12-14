@@ -11,7 +11,7 @@
         @forelse($inquiry->getVenueScheduleSummaries() as $schedule)
             <p>{{ $schedule['venue'] }} · {{ $schedule['label'] }}</p>
         @empty
-            <p>No venue schedule listed</p>
+            <p>No facility schedule listed</p>
         @endforelse
     </div>
     @if($inquiry->outsider_hold_until && $inquiry->hasActiveOutsiderHold())

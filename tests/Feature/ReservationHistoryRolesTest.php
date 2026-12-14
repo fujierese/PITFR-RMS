@@ -76,7 +76,7 @@ class ReservationHistoryRolesTest extends TestCase
     {
         $this->actingAs($this->venueCustodian)->get(route('history.index'))->assertOk()
             ->assertSee('data-history-role="custodian"', false)
-            ->assertSee('venues: Gymnasium')
+            ->assertSee('facilities: Gymnasium')
             ->assertSee('HIST-STU-GYM')->assertDontSee('HIST-OUT-HALL')->assertDontSee('HIST-STU-PROJ')
             ->assertSee('Your assignment')->assertSee('Student Requester');
 

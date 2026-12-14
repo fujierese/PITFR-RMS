@@ -25,9 +25,9 @@
                         <tr>
                             <th class="px-4 py-3 font-medium">Control Number</th>
                             <th class="px-4 py-3 font-medium">Activity</th>
-                            <th class="px-4 py-3 font-medium">Venue</th>
+                            <th class="px-4 py-3 font-medium">Facility</th>
                             <th class="px-4 py-3 font-medium">Equipment</th>
-                            <th class="px-4 py-3 font-medium">Venue Schedules</th>
+                            <th class="px-4 py-3 font-medium">Facility Schedules</th>
                             <th class="px-4 py-3 font-medium">Status</th>
                             <th class="px-4 py-3 font-medium">Actions</th>
                         </tr>

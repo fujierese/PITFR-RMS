@@ -38,7 +38,7 @@
         'rejected' => 'Rejected',
         'needs_reschedule' => 'Needs Revision',
         default => match (true) {
-            $venueStatus === 'rejected' => 'Rejected: Venue Custodian',
+            $venueStatus === 'rejected' => 'Rejected: Facility Custodian',
             $equipmentStatus === 'rejected' => 'Rejected: Equipment Custodian',
             $venueStatus === 'pending' && $equipmentStatus === 'pending' => 'Pending',
             $venueStatus === 'pending' => 'Pending',
@@ -49,8 +49,8 @@
     };
     $workflowStageLabel = match (true) {
         $venueStatus === 'approved' && $equipmentStatus === 'approved' => 'Forwarded to Supply Office',
-        $venueStatus === 'pending' && $equipmentStatus === 'pending' => 'Awaiting venue & equipment review',
-        $venueStatus === 'pending' => 'Awaiting venue review',
+        $venueStatus === 'pending' && $equipmentStatus === 'pending' => 'Awaiting facility & equipment review',
+        $venueStatus === 'pending' => 'Awaiting facility review',
         $equipmentStatus === 'pending' => 'Awaiting equipment review',
         default => 'Waiting for review',
     };
@@ -91,7 +91,7 @@
 
         <div class="mt-3 space-y-2 border-t border-slate-200 pt-3">
             @foreach([
-                ['label' => 'Venue review', 'status' => $venueStatus, 'custodians' => $venueCustodians],
+                ['label' => 'Facility review', 'status' => $venueStatus, 'custodians' => $venueCustodians],
                 ['label' => 'Equipment review', 'status' => $equipmentStatus, 'custodians' => $equipmentCustodians],
             ] as $review)
                 <div class="flex items-start justify-between gap-2">

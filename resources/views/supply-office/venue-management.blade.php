@@ -1,12 +1,12 @@
 @extends('layouts.app')
-@section('title', 'Venue Management')
+@section('title', 'Facility Management')
 
 @section('content')
 <div class="space-y-6">
     <div class="rounded-3xl p-4 text-white shadow-xl sm:p-6" style="background: linear-gradient(115deg, #065f46 0%, #047857 52%, #064e3b 100%); color: #fff;">
         <p class="text-xs font-semibold uppercase tracking-[0.18em]" style="color: #d1fae5;">Supply Office</p>
-        <h1 class="mt-2 text-2xl font-bold sm:text-3xl" style="color: #fff;">Venue Management</h1>
-        <p class="mt-2 text-sm" style="color: #ecfdf5;">Add venues and assign each one to a Venue Custodian.</p>
+        <h1 class="mt-2 text-2xl font-bold sm:text-3xl" style="color: #fff;">Facility Management</h1>
+        <p class="mt-2 text-sm" style="color: #ecfdf5;">Add facilities and assign each one to a Facility Custodian.</p>
     </div>
 
     {{-- Messages are shown as toasts by the main layout. --}}
@@ -14,18 +14,18 @@
     <div class="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/50">
         <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h2 class="text-xl font-semibold text-slate-900">Venues</h2>
-                <p class="mt-1 text-sm text-slate-500">Manage venue details and custodial assignments.</p>
+                <h2 class="text-xl font-semibold text-slate-900">Facilities</h2>
+                <p class="mt-1 text-sm text-slate-500">Manage facility details and custodial assignments.</p>
             </div>
-            <x-search-filter-bar class="w-full" :action="route('supply-office.venues.index')" :search="$search" placeholder="Search venues or custodians" />
+            <x-search-filter-bar class="w-full" :action="route('supply-office.venues.index')" :search="$search" placeholder="Search facilities or custodians" />
         </div>
 
         <form method="POST" action="{{ route('supply-office.venues.store') }}" class="mb-6 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-2 lg:grid-cols-4">
             @csrf
-            <input type="text" name="name" value="{{ old('name') }}" placeholder="Venue name" maxlength="200" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" required>
+            <input type="text" name="name" value="{{ old('name') }}" placeholder="Facility name" maxlength="200" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" required>
             <input type="number" name="capacity" value="{{ old('capacity') }}" placeholder="Capacity" min="1" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
             <select name="custodian_id" class="rounded-xl border border-slate-300 px-3 py-2 text-sm" required>
-                <option value="">Assign Venue Custodian</option>
+                <option value="">Assign Facility Custodian</option>
                 @foreach($venueCustodians as $custodian)
                     <option value="{{ $custodian->id }}" @selected(old('custodian_id') == $custodian->id)>{{ $custodian->name }} — {{ $custodian->role_label }}</option>
                 @endforeach
@@ -40,14 +40,14 @@
                 <input type="checkbox" name="requires_activity_type" value="1" @checked(old('requires_activity_type') == '1') class="h-4 w-4 rounded border-slate-300 text-emerald-600">
                 Ask for the type of school activity (prom, orientation, seminar, pickleball, badminton, other)
             </label>
-            <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Add Venue</button>
+            <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Add Facility</button>
         </form>
 
         <div class="overflow-x-auto">
             <table class="min-w-full text-left text-sm text-slate-600">
                 <thead class="border-b border-slate-200 text-slate-500">
                     <tr>
-                        <th class="px-4 py-3 font-medium">Venue Name</th>
+                        <th class="px-4 py-3 font-medium">Facility Name</th>
                         <th class="px-4 py-3 font-medium">Capacity</th>
                         <th class="px-4 py-3 font-medium">Assigned Custodian</th>
                         <th class="px-4 py-3 text-right font-medium">Actions</th>
@@ -73,12 +73,12 @@
                             <td class="px-4 py-4 text-right">
                                 <a href="{{ route('supply-office.venues.index', ['edit_venue' => $venue->id]) }}" class="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</a>
                                 {{-- REQ-20 / QA-2: disabling keeps every booking; deleting is only for a venue no request refers to. --}}
-                                <form method="POST" action="{{ route('supply-office.venues.toggle', $venue) }}" class="inline-block" data-swal-confirm data-swal-title="{{ $venue->is_active ? 'Disable this venue?' : 'Re-enable this venue?' }}" data-swal-text="{{ $venue->is_active ? 'It can no longer be booked. Existing bookings are kept, noted and their requestors are told.' : 'It can be booked again.' }}" data-swal-confirm-text="{{ $venue->is_active ? 'Yes, disable it' : 'Yes, re-enable it' }}">
+                                <form method="POST" action="{{ route('supply-office.venues.toggle', $venue) }}" class="inline-block" data-swal-confirm data-swal-title="{{ $venue->is_active ? 'Disable this facility?' : 'Re-enable this facility?' }}" data-swal-text="{{ $venue->is_active ? 'It can no longer be booked. Existing bookings are kept, noted and their requestors are told.' : 'It can be booked again.' }}" data-swal-confirm-text="{{ $venue->is_active ? 'Yes, disable it' : 'Yes, re-enable it' }}">
                                     @csrf
                                     @method('PATCH')
                                     <button type="submit" class="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100">{{ $venue->is_active ? 'Disable' : 'Re-enable' }}</button>
                                 </form>
-                                <form method="POST" action="{{ route('supply-office.venues.destroy', $venue) }}" class="inline-block" data-swal-confirm data-swal-title="Delete this venue?" data-swal-text="Only a venue no request has ever used can be deleted. Otherwise, disable it." data-swal-confirm-text="Yes, delete it" data-swal-confirm-color="#dc2626">
+                                <form method="POST" action="{{ route('supply-office.venues.destroy', $venue) }}" class="inline-block" data-swal-confirm data-swal-title="Delete this facility?" data-swal-text="Only a facility no request has ever used can be deleted. Otherwise, disable it." data-swal-confirm-text="Yes, delete it" data-swal-confirm-color="#dc2626">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100">Delete</button>
@@ -93,18 +93,18 @@
                                         @method('PUT')
                                         <div>
                                             <h3 class="text-sm font-semibold text-slate-900">Editing: {{ $venue->name }}</h3>
-                                            <p class="mt-1 text-xs text-slate-500">Update the venue details and its assigned custodian.</p>
+                                            <p class="mt-1 text-xs text-slate-500">Update the facility details and its assigned custodian.</p>
                                         </div>
                                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                                            <label class="block text-xs font-medium text-slate-600">Venue name
+                                            <label class="block text-xs font-medium text-slate-600">Facility name
                                                 <input type="text" name="name" value="{{ old('name', $venue->name) }}" maxlength="200" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900" required>
                                             </label>
                                             <label class="block text-xs font-medium text-slate-600">Capacity
                                                 <input type="number" name="capacity" value="{{ old('capacity', $venue->capacity) }}" min="1" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900">
                                             </label>
-                                            <label class="block text-xs font-medium text-slate-600">Assigned venue custodian
+                                            <label class="block text-xs font-medium text-slate-600">Assigned facility custodian
                                                 <select name="custodian_id" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900" required>
-                                                    <option value="">Choose a venue custodian</option>
+                                                    <option value="">Choose a facility custodian</option>
                                                     @foreach($venueCustodians as $custodian)
                                                         <option value="{{ $custodian->id }}" @selected(old('custodian_id', $venue->custodian_id) == $custodian->id)>{{ $custodian->name }} — {{ $custodian->role_label }}</option>
                                                     @endforeach
@@ -133,7 +133,7 @@
                             </tr>
                         @endif
                     @empty
-                        <tr><td colspan="4" class="px-4 py-12 text-center text-sm text-slate-500">No venues found.</td></tr>
+                        <tr><td colspan="4" class="px-4 py-12 text-center text-sm text-slate-500">No facilities found.</td></tr>
                     @endforelse
                 </tbody>
             </table>

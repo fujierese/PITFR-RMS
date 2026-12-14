@@ -124,7 +124,7 @@
         </p>
         <div class="guest-hero-description mx-auto mb-8 max-w-2xl rounded-2xl border border-white/25 bg-slate-950/45 px-5 py-4 shadow-xl backdrop-blur-md">
             <p class="text-base font-medium leading-relaxed text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] sm:text-lg">
-                Preview public facility availability, explore venue schedules, and sign in to submit reservation requests for PIT venues and equipment.
+                Preview public facility availability, explore facility schedules, and sign in to submit reservation requests for PIT facilities and equipment.
             </p>
         </div>
     </div>
@@ -158,7 +158,7 @@
         <div class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div class="rounded-2xl border border-emerald-100 bg-white/80 p-5">
                 <h3 class="mb-2 font-bold text-gray-800">What it covers</h3>
-                <p class="text-sm text-gray-600">PIT venues such as the Conference Hall, Gymnasium, and Oval Grounds, along with available activity equipment.</p>
+                <p class="text-sm text-gray-600">PIT facilities such as the Conference Hall, Gymnasium, and Oval Grounds, along with available activity equipment.</p>
             </div>
             <div class="rounded-2xl border border-emerald-100 bg-white/80 p-5">
                 <h3 class="mb-2 font-bold text-gray-800">Why it exists</h3>
@@ -173,7 +173,7 @@
         <div class="mt-12">
             <div class="mb-5">
                 <p class="mb-1 text-sm font-semibold uppercase tracking-wide text-emerald-700">Explore the spaces</p>
-                <h3 class="text-2xl font-bold text-gray-800">PIT Venues</h3>
+                <h3 class="text-2xl font-bold text-gray-800">PIT Facilities</h3>
             </div>
             <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach ([
@@ -242,7 +242,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0H5m7-14v4m0 0v4m0-4h4m-4 0H8"/>
                 </svg>
             </div>
-            <h3 class="font-bold text-gray-800 mb-2">Venue Reservation Request</h3>
+            <h3 class="font-bold text-gray-800 mb-2">Facility Reservation Request</h3>
             <p class="text-sm text-gray-500">Request Conference Hall, Gymnasium, Oval Grounds, and more for your activity</p>
         </div>
 
@@ -270,12 +270,12 @@
             <div class="text-center">
                 <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-green-600 text-xl font-bold text-white shadow-lg">2</div>
                 <h3 class="mb-3 text-lg font-bold text-gray-800">Requestor Submits Request</h3>
-                <p class="text-base leading-7 text-gray-600">Fill out the request form with the activity details, schedule, venue, purpose, and any equipment or support needed.</p>
+                <p class="text-base leading-7 text-gray-600">Fill out the request form with the activity details, schedule, facility, purpose, and any equipment or support needed.</p>
             </div>
             <div class="text-center">
                 <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-purple-600 text-xl font-bold text-white shadow-lg">3</div>
                 <h3 class="mb-3 text-lg font-bold text-gray-800">Custodian Validates Request</h3>
-                <p class="text-base leading-7 text-gray-600">The custodian checks whether the requested venue or equipment is available, suitable, and properly documented before forwarding it.</p>
+                <p class="text-base leading-7 text-gray-600">The custodian checks whether the requested facility or equipment is available, suitable, and properly documented before forwarding it.</p>
             </div>
             <div class="text-center">
                 <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-600 text-xl font-bold text-white shadow-lg">4</div>

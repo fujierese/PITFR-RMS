@@ -75,7 +75,7 @@
             <dl>
                 <dt>Control number</dt><dd>{{ $request->control_number }}</dd>
                 <dt>Schedule</dt><dd>{{ $schedule ?: '—' }}</dd>
-                <dt>Venue</dt><dd>{{ implode(', ', $request->getVenueNames()) ?: '—' }}</dd>
+                <dt>Facility</dt><dd>{{ implode(', ', $request->getVenueNames()) ?: '—' }}</dd>
                 <dt>Status</dt><dd>{{ $statusText }}</dd>
             </dl>
         </div>

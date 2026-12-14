@@ -28,7 +28,7 @@ class BackfillFacilityRequestRelations extends Command
         }
 
         if (!empty($summary['missing_venue_names'])) {
-            $this->warn('Unmatched venue names: ' . implode(', ', $summary['missing_venue_names']));
+            $this->warn('Unmatched facility names: ' . implode(', ', $summary['missing_venue_names']));
         }
 
         if (!empty($summary['missing_equipment_names'])) {

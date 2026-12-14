@@ -97,6 +97,6 @@ class ProposalPrefillTest extends TestCase
 
         $this->actingAs($this->requestor)->get(route('requestor.edit', $request))
             ->assertOk()
-            ->assertSee('You asked for Balay Alumni Hall, which can no longer be booked. Choose another venue.');
+            ->assertSee('You asked for Balay Alumni Hall, which can no longer be booked. Choose another facility.');
     }
 }

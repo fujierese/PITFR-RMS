@@ -19,7 +19,7 @@
         :search="old('search', $searchQuery ?? '')"
         placeholder="Search name, email, role, college, department, or office"
         :filters="[
-            ['type' => 'select', 'name' => 'account_type', 'label' => 'Account type', 'value' => $accountTypeFilter ?? '', 'options' => ['' => 'All account types', 'student' => 'Student', 'faculty' => 'Faculty', 'staff' => 'Staff', 'outsider' => 'Outsider', 'igp' => 'IGP', 'custodian_venue' => 'Venue Custodian', 'custodian_equipment' => 'Equipment Custodian']],
+            ['type' => 'select', 'name' => 'account_type', 'label' => 'Account type', 'value' => $accountTypeFilter ?? '', 'options' => ['' => 'All account types', 'student' => 'Student', 'faculty' => 'Faculty', 'staff' => 'Staff', 'outsider' => 'Outsider', 'igp' => 'IGP', 'custodian_venue' => 'Facility Custodian', 'custodian_equipment' => 'Equipment Custodian']],
         ]"
     />
 
@@ -43,7 +43,7 @@
                 <div>
                     <label for="account_type" class="mb-1 block text-sm font-medium text-slate-700">Account type</label>
                     <select id="account_type" name="account_type" required class="w-full rounded-xl border border-emerald-300 bg-white px-3 py-2 text-sm focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100">
-                        @foreach(['student' => 'Student Organization Representative', 'faculty' => 'Faculty', 'staff' => 'Staff', 'supply_office' => 'Supply Office Staff', 'custodian_venue' => 'Venue Custodian', 'custodian_equipment' => 'Equipment Custodian', 'igp' => 'IGP Coordinator'] as $value => $label)
+                        @foreach(['student' => 'Student Organization Representative', 'faculty' => 'Faculty', 'staff' => 'Staff', 'supply_office' => 'Supply Office Staff', 'custodian_venue' => 'Facility Custodian', 'custodian_equipment' => 'Equipment Custodian', 'igp' => 'IGP Coordinator'] as $value => $label)
                             <option value="{{ $value }}" @selected(old('account_type', 'student') === $value)>{{ $label }}</option>
                         @endforeach
                     </select>

@@ -1,70 +1,70 @@
 // REQ-05: a file kept from a failed submission counts as uploaded.
-window.pitfrHasFile = window.pitfrHasFile || ((input) => Boolean(input?.files?.length || input?.dataset?.kept === '1'));
-/**
- * "All required fields are completed": one rule for the checklist and for submit.
- * It reads only what the requestor can fill in (or what the account must provide),
- * counts conditional fields only while they are visible and active (per selected
- * venue: participants, capacity-exception reason, activity type, schedule), and
- * trims text. The requestor's position comes from the account on the server, so it
- * is not required here (new accounts may not have one yet).
- *
- * @returns {{complete: boolean, missing: HTMLElement|null, message: string}}
- */
-window.pitfrRequiredFieldsState = window.pitfrRequiredFieldsState || function (form) {
-    const filled = (field) => {
-        if (!field) return false;
-        if (field.type === 'radio' || field.type === 'checkbox') return field.checked;
-        if (field.type === 'file') return Boolean(field.files?.length || field.dataset?.kept === '1');
-        if (field.type === 'number') {
-            const value = String(field.value ?? '').trim();
-            return value !== '' && Number(value) > 0;
-        }
-        return String(field.value ?? '').trim() !== '';
-    };
-    const active = (field) => field && !field.disabled
-        && (field.type === 'hidden' || field.offsetParent !== null || field.getClientRects().length > 0);
-    const result = (missing, message) => ({ complete: !missing, missing: missing || null, message: message || '' });
-
-    const requestorType = form.dataset.requestorType || '';
-    // Values that come from the account: name the profile field instead of failing silently.
-    const profileFields = requestorType === 'outsider'
-        ? [['organization_name', 'Your account has no organization. Add it in Settings.']]
-        : [['college_id', 'Choose your college (or add it in Settings).'], ['department_id', 'Choose your department (or add it in Settings).']];
-    for (const [name, message] of profileFields) {
-        const field = form.querySelector(`[name="${name}"]`);
-        if (field && !filled(field)) return result(field, message);
-    }
-
-    for (const name of ['name_of_activity', 'purpose', 'expected_participants']) {
-        const field = form.querySelector(`[name="${name}"]`);
-        if (field && !filled(field)) return result(field, 'Complete the required fields marked with *.');
-    }
-    const positionSelect = form.querySelector('select[name="requested_by_position"]');
-    const otherPosition = form.querySelector('[name="requested_by_position_other"]');
-    if (positionSelect && active(positionSelect) && !filled(positionSelect)) return result(positionSelect, 'Choose your position.');
-    if (positionSelect?.value === 'Other' && otherPosition && active(otherPosition) && !filled(otherPosition)) return result(otherPosition, 'Describe your position.');
-
-    const selectedCards = Array.from(form.querySelectorAll('[data-venue-option]')).filter((card) => card.querySelector('[name="venue[]"]')?.checked);
-    if (selectedCards.length === 0) return result(form.querySelector('[name="venue[]"]'), 'Choose at least one venue.');
-    for (const card of selectedCards) {
-        const venue = card.dataset.venueName || 'the venue';
-        const group = card.querySelector('[data-venue-schedule]');
-        const scheduleInputs = group ? Array.from(group.querySelectorAll('.venue-schedule-input')) : [];
-        const missingSchedule = scheduleInputs.find((field) => active(field) && !filled(field));
-        if (missingSchedule) return result(missingSchedule, `Complete the reservation schedule for ${venue}.`);
-        if (group && !group.querySelector('input[type="radio"]:checked')) return result(group.querySelector('input[type="radio"]'), `Choose Specific time or Whole day for ${venue}.`);
-        const missingInCard = Array.from(card.querySelectorAll('input[required], select[required], textarea[required]'))
-            .find((field) => field.name !== 'venue[]' && active(field) && !filled(field));
-        if (missingInCard) {
-            const message = missingInCard.matches('[data-capacity-exception-reason]')
-                ? `Give the reason for the capacity exception at ${venue}.`
-                : `Complete the required details for ${venue}.`;
-            return result(missingInCard, message);
-        }
-    }
-
-    return result(null, '');
-};
+window.pitfrHasFile = window.pitfrHasFile || ((input) => Boolean(input?.files?.length || input?.dataset?.kept === '1'));
+/**
+ * "All required fields are completed": one rule for the checklist and for submit.
+ * It reads only what the requestor can fill in (or what the account must provide),
+ * counts conditional fields only while they are visible and active (per selected
+ * venue: participants, capacity-exception reason, activity type, schedule), and
+ * trims text. The requestor's position comes from the account on the server, so it
+ * is not required here (new accounts may not have one yet).
+ *
+ * @returns {{complete: boolean, missing: HTMLElement|null, message: string}}
+ */
+window.pitfrRequiredFieldsState = window.pitfrRequiredFieldsState || function (form) {
+    const filled = (field) => {
+        if (!field) return false;
+        if (field.type === 'radio' || field.type === 'checkbox') return field.checked;
+        if (field.type === 'file') return Boolean(field.files?.length || field.dataset?.kept === '1');
+        if (field.type === 'number') {
+            const value = String(field.value ?? '').trim();
+            return value !== '' && Number(value) > 0;
+        }
+        return String(field.value ?? '').trim() !== '';
+    };
+    const active = (field) => field && !field.disabled
+        && (field.type === 'hidden' || field.offsetParent !== null || field.getClientRects().length > 0);
+    const result = (missing, message) => ({ complete: !missing, missing: missing || null, message: message || '' });
+
+    const requestorType = form.dataset.requestorType || '';
+    // Values that come from the account: name the profile field instead of failing silently.
+    const profileFields = requestorType === 'outsider'
+        ? [['organization_name', 'Your account has no organization. Add it in Settings.']]
+        : [['college_id', 'Choose your college (or add it in Settings).'], ['department_id', 'Choose your department (or add it in Settings).']];
+    for (const [name, message] of profileFields) {
+        const field = form.querySelector(`[name="${name}"]`);
+        if (field && !filled(field)) return result(field, message);
+    }
+
+    for (const name of ['name_of_activity', 'purpose', 'expected_participants']) {
+        const field = form.querySelector(`[name="${name}"]`);
+        if (field && !filled(field)) return result(field, 'Complete the required fields marked with *.');
+    }
+    const positionSelect = form.querySelector('select[name="requested_by_position"]');
+    const otherPosition = form.querySelector('[name="requested_by_position_other"]');
+    if (positionSelect && active(positionSelect) && !filled(positionSelect)) return result(positionSelect, 'Choose your position.');
+    if (positionSelect?.value === 'Other' && otherPosition && active(otherPosition) && !filled(otherPosition)) return result(otherPosition, 'Describe your position.');
+
+    const selectedCards = Array.from(form.querySelectorAll('[data-venue-option]')).filter((card) => card.querySelector('[name="venue[]"]')?.checked);
+    if (selectedCards.length === 0) return result(form.querySelector('[name="venue[]"]'), 'Choose at least one facility.');
+    for (const card of selectedCards) {
+        const venue = card.dataset.venueName || 'the facility';
+        const group = card.querySelector('[data-venue-schedule]');
+        const scheduleInputs = group ? Array.from(group.querySelectorAll('.venue-schedule-input')) : [];
+        const missingSchedule = scheduleInputs.find((field) => active(field) && !filled(field));
+        if (missingSchedule) return result(missingSchedule, `Complete the reservation schedule for ${venue}.`);
+        if (group && !group.querySelector('input[type="radio"]:checked')) return result(group.querySelector('input[type="radio"]'), `Choose Specific time or Whole day for ${venue}.`);
+        const missingInCard = Array.from(card.querySelectorAll('input[required], select[required], textarea[required]'))
+            .find((field) => field.name !== 'venue[]' && active(field) && !filled(field));
+        if (missingInCard) {
+            const message = missingInCard.matches('[data-capacity-exception-reason]')
+                ? `Give the reason for the capacity exception at ${venue}.`
+                : `Complete the required details for ${venue}.`;
+            return result(missingInCard, message);
+        }
+    }
+
+    return result(null, '');
+};
 
 const initializeReservationDurationToggles = function () {
     let previousDuration = document.querySelector('input[name="reservation_duration"]:checked')?.value || null;
@@ -559,8 +559,8 @@ const initializeRequestForm = function () {
             <div class="flex items-start gap-3">
                 <span class="mt-0.5 text-xl">⚠️</span>
                 <div>
-                    <div class="font-semibold">Selected venue capacity exceeded.</div>
-                    <div class="text-xs text-red-900/80">The chosen venue (<strong>${escapeHtml(venueName)}</strong>) has a capacity of ${capacity} participant${capacity === 1 ? '' : 's'}.</div>
+                    <div class="font-semibold">Selected facility capacity exceeded.</div>
+                    <div class="text-xs text-red-900/80">The chosen facility (<strong>${escapeHtml(venueName)}</strong>) has a capacity of ${capacity} participant${capacity === 1 ? '' : 's'}.</div>
                 </div>
             </div>
         `;
@@ -1076,8 +1076,8 @@ const initializeRequestForm = function () {
 
     const updateSelectedItemsSummary = function () {
         const selectedVenue = form.querySelector('input[name="venue"]:checked');
-        const venueText = selectedVenue ? selectedVenue.value : (venueSelect?.value || 'No venue selected yet.');
-        document.getElementById('summary-venue').textContent = 'Venue: ' + venueText;
+        const venueText = selectedVenue ? selectedVenue.value : (venueSelect?.value || 'No facility selected yet.');
+        document.getElementById('summary-venue').textContent = 'Facility: ' + venueText;
 
         const selectedEquipment = Array.from(form.querySelectorAll('input[name="equipment[]"]:checked'));
         const summaryEquipment = document.getElementById('summary-equipment');
@@ -1964,10 +1964,10 @@ const initializeRequestForm = function () {
                 const conflictEntries = conflicts[selectedVenueValue] || [];
                 let conflictHtml = isUrgent
                     ? '<div class="font-semibold mb-2">⚠️ Institute Urgent Request</div>'
-                    : '<div class="font-semibold mb-2">⚠️ Scheduling conflict detected for this venue:</div>';
+                    : '<div class="font-semibold mb-2">⚠️ Scheduling conflict detected for this facility:</div>';
                 conflictHtml += '<div class="text-sm space-y-2">';
                 if (isUrgent) {
-                    conflictHtml += '<div class="text-sm">This venue already has an existing reservation. Because this request is marked as an Institute Urgent Activity, it may proceed for administrative review.</div>';
+                    conflictHtml += '<div class="text-sm">This facility already has an existing reservation. Because this request is marked as an Institute Urgent Activity, it may proceed for administrative review.</div>';
                 }
                 conflictEntries.forEach(conflict => {
                     conflictHtml += `<div class="rounded-xl border border-white/70 bg-white/70 p-3 text-xs">
@@ -1978,7 +1978,7 @@ const initializeRequestForm = function () {
                 conflictHtml += '</div>';
                 conflictHtml += isUrgent
                     ? '<div class="mt-2 text-xs text-amber-800">Final approval will determine whether the existing reservation must be rescheduled.</div>'
-                    : '<div class="mt-2 text-xs text-red-600">Please choose another venue or schedule.</div>';
+                    : '<div class="mt-2 text-xs text-red-600">Please choose another facility or schedule.</div>';
 
                 showConflictWarning(conflictHtml, isUrgent ? 'amber' : 'red');
 

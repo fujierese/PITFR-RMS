@@ -15,7 +15,7 @@
     $viewer = auth()->user();
     $filters = [
         ['type' => 'select', 'name' => 'year', 'label' => 'Year', 'value' => (string) request('year'), 'options' => ['' => 'All years'] + collect($years)->mapWithKeys(fn ($y) => [$y => $y])->all()],
-        ['type' => 'select', 'name' => 'venue', 'label' => 'Venue', 'value' => (string) request('venue'), 'options' => ['' => 'All venues'] + collect($venues)->mapWithKeys(fn ($v) => [$v => $v])->all()],
+        ['type' => 'select', 'name' => 'venue', 'label' => 'Facility', 'value' => (string) request('venue'), 'options' => ['' => 'All facilities'] + collect($venues)->mapWithKeys(fn ($v) => [$v => $v])->all()],
     ];
     if ($role === 'supply') {
         $filters[] = ['type' => 'select', 'name' => 'category', 'label' => 'Requester', 'value' => (string) request('category'), 'options' => ['' => 'All requesters', 'internal' => 'PIT (internal)', 'outsider' => 'Outsider (IGP)']];
@@ -121,7 +121,7 @@
                                 <th scope="col" class="px-4 py-3 font-semibold">Activity</th>
                                 @if($show('requester'))<th scope="col" class="px-4 py-3 font-semibold">{{ $role === 'igp' ? 'Client' : 'Requester' }}</th>@endif
                                 @if($show('category'))<th scope="col" class="px-4 py-3 font-semibold">Category</th>@endif
-                                <th scope="col" class="px-4 py-3 font-semibold">Venue</th>
+                                <th scope="col" class="px-4 py-3 font-semibold">Facility</th>
                                 <th scope="col" class="px-4 py-3 font-semibold">Date and time</th>
                                 @if($show('assignment'))<th scope="col" class="px-4 py-3 font-semibold">Your assignment</th>@endif
                                 <th scope="col" class="px-4 py-3 font-semibold">Status</th>
@@ -181,7 +181,7 @@
                                 @if($show('requester'))
                                     <div><dt class="text-xs font-medium uppercase tracking-wide text-slate-500">{{ $role === 'igp' ? 'Client' : 'Requester' }}</dt><dd class="mt-1 text-slate-700">{{ $reservation->requester?->name ?? '—' }}{{ $row['requesterLine'] ? ' · ' . $row['requesterLine'] : '' }}@if($show('category')) <span class="ml-1 rounded-full px-2 py-0.5 text-xs font-semibold ring-1 {{ $row['outsider'] ? $toneClasses['sky'] : $toneClasses['slate'] }}">{{ $row['outsider'] ? 'Outsider' : 'PIT' }}</span>@endif</dd></div>
                                 @endif
-                                <div><dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Venue</dt><dd class="mt-1 text-slate-700">{{ implode(', ', $reservation->getVenueNames()) }}</dd></div>
+                                <div><dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Facility</dt><dd class="mt-1 text-slate-700">{{ implode(', ', $reservation->getVenueNames()) }}</dd></div>
                                 <div><dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Date and time</dt><dd class="mt-1 space-y-1 text-slate-700">@foreach($reservation->getVenueScheduleSummaries() as $schedule)<span class="block">{{ $schedule['label'] }}</span>@endforeach</dd></div>
                                 @if($show('assignment'))
                                     <div><dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Your assignment</dt><dd class="mt-1 text-slate-700">{{ $row['assignment']->implode(', ') ?: '—' }}</dd></div>

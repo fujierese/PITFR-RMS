@@ -34,7 +34,7 @@ class VenueCustodianAssigned extends Notification implements ShouldQueueAfterCom
     {
         return "You are now the custodian of {$this->venue->name}. It has {$this->bookingCount} pending or upcoming booking(s)"
             . ($this->controlNumbers !== '' ? " ({$this->controlNumbers})" : '')
-            . '. Requests still waiting for a venue confirmation are in your queue.';
+            . '. Requests still waiting for a facility confirmation are in your queue.';
     }
 
     public function toMail($notifiable): MailMessage

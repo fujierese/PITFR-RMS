@@ -31,7 +31,7 @@
         <div class="mt-6 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
             <h2 class="text-lg font-semibold text-slate-900">Conflict Details</h2>
             <dl class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-2">
-                <div><dt class="font-medium text-slate-500">Venue</dt><dd>{{ $venue }}</dd></div>
+                <div><dt class="font-medium text-slate-500">Facility</dt><dd>{{ $venue }}</dd></div>
                 <div><dt class="font-medium text-slate-500">Date</dt><dd>{{ $date }}</dd></div>
                 <div><dt class="font-medium text-slate-500">Time</dt><dd>{{ $time }}</dd></div>
                 <div><dt class="font-medium text-slate-500">Priority</dt><dd>{{ ucfirst($priority) }}</dd></div>

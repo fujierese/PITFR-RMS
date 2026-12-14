@@ -150,7 +150,7 @@ class ReservationRevised extends Notification implements ShouldQueueAfterCommit
         if ($this->oldState['venue'] !== $this->newState['venue']) {
             $oldVenues = implode(', ', (array) $this->oldState['venue']);
             $newVenues = implode(', ', (array) $this->newState['venue']);
-            $changes[] = "Venue: $oldVenues → $newVenues";
+            $changes[] = "Facility: $oldVenues → $newVenues";
         }
 
         return !empty($changes) ? implode(' | ', $changes) : 'Schedule details updated.';

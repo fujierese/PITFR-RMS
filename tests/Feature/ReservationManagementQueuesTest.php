@@ -121,7 +121,7 @@ class ReservationManagementQueuesTest extends TestCase
         $this->actingAs($this->courtKeeper)->get(route('custodian.index', ['filter' => 'pending']))->assertSee($request->control_number);
         // Each venue's verification is shown on its own.
         $this->actingAs($this->courtKeeper)->get(route('request.show', $request))->assertOk()
-            ->assertSee('Venue verification')->assertSee('Confirmed by ' . $this->gymKeeper->name)->assertSee('Waiting for ' . $this->courtKeeper->name);
+            ->assertSee('Facility verification')->assertSee('Confirmed by ' . $this->gymKeeper->name)->assertSee('Waiting for ' . $this->courtKeeper->name);
     }
 
     public function test_multi_equipment_endorsements_are_separate(): void

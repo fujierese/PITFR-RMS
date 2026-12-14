@@ -105,7 +105,7 @@
                 <div class="value">{{ $request->expected_participants ?? 'N/A' }}</div>
             </div>
             <div class="field">
-                <label>Venue / Facility</label>
+                <label>Facility</label>
                 <div class="value">{{ $venues }}</div>
             </div>
             <div class="field">
@@ -130,7 +130,7 @@
         <table class="equipment-table">
             <thead>
                 <tr>
-                    <th>Venue</th>
+                    <th>Facility</th>
                     <th>Equipment / Item</th>
                     <th>Quantity</th>
                 </tr>
@@ -169,7 +169,7 @@
         </div>
         <div class="approval-grid">
             <div class="approval-card">
-                <p class="approval-label">Venue Approval</p>
+                <p class="approval-label">Facility Approval</p>
                 <p class="approval-value">{{ $venueStatusLabel }}</p>
                 <p class="approval-detail">{{ $venueApprover }}</p>
                 <p class="approval-detail">{{ $venueApprovedOn }}</p>

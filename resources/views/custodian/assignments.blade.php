@@ -13,7 +13,7 @@
         <x-page-header
             eyebrow="Resource management"
             title="My Assignments"
-            :description="'A quick overview of the venues and equipment you are responsible for today.'"
+            :description="'A quick overview of the facilities and equipment you are responsible for today.'"
         >
             <x-slot:actions>
                 <span class="inline-flex items-center rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-700">Assigned to {{ $user->name }}</span>
@@ -25,9 +25,9 @@
             <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 @if($custodianType === 'venue')
                     <div class="rounded-3xl border border-slate-200 bg-slate-50 p-4 shadow-sm">
-                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Assigned Venues</p>
+                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Assigned Facilities</p>
                         <p class="mt-3 text-3xl font-semibold text-slate-900">{{ $venues->count() }}</p>
-                        <p class="mt-2 text-sm text-slate-600">{{ $venues->count() === 1 ? 'venue assigned' : 'venues assigned' }}</p>
+                        <p class="mt-2 text-sm text-slate-600">{{ $venues->count() === 1 ? 'facility assigned' : 'facilities assigned' }}</p>
                     </div>
                 @elseif($custodianType === 'equipment')
                     <div class="rounded-3xl border border-slate-200 bg-slate-50 p-4 shadow-sm">
@@ -38,9 +38,9 @@
                 @else
                     @if($assignedVenues->isNotEmpty())
                         <div class="rounded-3xl border border-slate-200 bg-slate-50 p-4 shadow-sm">
-                            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Assigned Venues</p>
+                            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-600">Assigned Facilities</p>
                             <p class="mt-3 text-3xl font-semibold text-slate-900">{{ $assignedVenues->count() }}</p>
-                            <p class="mt-2 text-sm text-slate-600">{{ $assignedVenues->count() === 1 ? 'venue assigned' : 'venues assigned' }}</p>
+                            <p class="mt-2 text-sm text-slate-600">{{ $assignedVenues->count() === 1 ? 'facility assigned' : 'facilities assigned' }}</p>
                         </div>
                     @endif
                     @if($assignedEquipment->isNotEmpty())
@@ -62,7 +62,7 @@
 
             <div class="mt-6 rounded-3xl border border-emerald-200 bg-emerald-50 p-4">
                 @if($custodianType === 'venue')
-                    <p class="text-sm text-slate-700">Assigned venue: <span class="font-semibold text-slate-950">{{ $venues->pluck('name')->join(', ') ?: 'None' }}</span></p>
+                    <p class="text-sm text-slate-700">Assigned facility: <span class="font-semibold text-slate-950">{{ $venues->pluck('name')->join(', ') ?: 'None' }}</span></p>
                 @elseif($custodianType === 'equipment')
                     <p class="text-sm text-slate-700">Assigned equipment: <span class="font-semibold text-slate-950">{{ $equipment->pluck('name')->join(', ') ?: 'None' }}</span></p>
                 @else
@@ -88,12 +88,12 @@
                 @if($custodianType === 'venue' || (empty($custodianType) && $assignedVenues->isNotEmpty()))
                     <div>
                         <div class="flex items-center justify-between gap-4">
-                            <h3 class="text-lg font-semibold text-slate-900">Assigned Venues</h3>
+                            <h3 class="text-lg font-semibold text-slate-900">Assigned Facilities</h3>
                             <span class="text-sm font-medium text-slate-500">{{ $venues->count() }} total</span>
                         </div>
 
                         @if($venues->isEmpty())
-                            <p class="mt-4 text-sm text-slate-500">No venues assigned to you.</p>
+                            <p class="mt-4 text-sm text-slate-500">No facilities assigned to you.</p>
                         @else
                             <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                                 @foreach($venues as $venue)
@@ -110,12 +110,12 @@
                                         @endif
                                         <div class="mt-4 flex flex-wrap gap-2">
                                             {{-- QA-2: only the Supply Office enables or disables venues. --}}
-                                            <p class="text-xs text-slate-500">{{ $venue->is_active ? 'Enabled.' : 'Disabled by the Supply Office.' }} Only the Supply Office can enable or disable this venue.</p>
+                                            <p class="text-xs text-slate-500">{{ $venue->is_active ? 'Enabled.' : 'Disabled by the Supply Office.' }} Only the Supply Office can enable or disable this facility.</p>
                                             <form method="POST" action="{{ route('custodian.venues.update', $venue) }}" class="grid w-full grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_auto] sm:items-end">
                                                 @csrf
                                                 @method('PUT')
                                                 <div class="min-w-0">
-                                                    <label for="venue-name-{{ $venue->id }}" class="mb-1 block text-xs font-medium text-slate-600">Venue name</label>
+                                                    <label for="venue-name-{{ $venue->id }}" class="mb-1 block text-xs font-medium text-slate-600">Facility name</label>
                                                     <input id="venue-name-{{ $venue->id }}" type="text" name="name" value="{{ $venue->name }}" class="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm" required>
                                                 </div>
                                                 <div>

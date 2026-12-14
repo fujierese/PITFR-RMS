@@ -130,7 +130,7 @@ class CapacityExceptions
                 $suggested = (string) ($input['suggested_venue'] ?? '');
                 $valid = collect($this->alternativeVenues($request, $venue))->pluck('name')->all();
                 if (! in_array($suggested, $valid, true)) {
-                    throw ValidationException::withMessages(['suggested_venue' => 'That venue cannot take ' . $participants . ' participants at this time, or is not available. Choose one from the list.']);
+                    throw ValidationException::withMessages(['suggested_venue' => 'That facility cannot take ' . $participants . ' participants at this time, or is not available. Choose one from the list.']);
                 }
                 $record['suggested_venue'] = $suggested;
                 $record['recommendation'] = trim((string) $input['recommendation']);
@@ -152,7 +152,7 @@ class CapacityExceptions
             $detail = $approved
                 ? "Capacity exception approved for {$venue} ({$participants} participants, capacity " . ($capacity ?? 'not set') . ') by ' . $custodian->name . ($record['remarks'] ? '. Remarks: ' . $record['remarks'] : '.')
                 : "Capacity exception not approved for {$venue} ({$participants} participants, capacity " . ($capacity ?? 'not set') . ') by ' . $custodian->name . '. Reason: ' . $record['reason']
-                    . ($record['suggested_venue'] ? ' Suggested alternative venue: ' . $record['suggested_venue'] . '. ' . $record['recommendation'] : ' The requestor will choose another venue.');
+                    . ($record['suggested_venue'] ? ' Suggested alternative facility: ' . $record['suggested_venue'] . '. ' . $record['recommendation'] : ' The requestor will choose another facility.');
             $request->addHistory($approved ? 'capacity_exception_approved' : 'capacity_exception_not_approved', $detail, $custodian->id);
             AuditLog::create([
                 'actor_id' => $custodian->id,
@@ -165,7 +165,7 @@ class CapacityExceptions
             if (! $approved) {
                 DB::afterCommit(fn () => $this->notify($request->requester, new RequestStatusChanged(
                     $request, 'needs_revision',
-                    'Capacity exception not approved for ' . $venue . '. ' . ($record['suggested_venue'] ? 'Suggested venue: ' . $record['suggested_venue'] . '. ' : '') . 'Open the request to choose a venue.',
+                    'Capacity exception not approved for ' . $venue . '. ' . ($record['suggested_venue'] ? 'Suggested facility: ' . $record['suggested_venue'] . '. ' : '') . 'Open the request to choose a facility.',
                     $custodian->name
                 )));
             }
@@ -183,13 +183,13 @@ class CapacityExceptions
             $decision = $request->capacityDecision($venueName);
             if (! $decision || ($decision['decision'] ?? null) !== 'not_approved' || empty($decision['suggested_venue'])
                 || ($decision['requestor_response'] ?? null) !== null || $request->status !== 'pending') {
-                throw ValidationException::withMessages(['capacity' => 'There is no suggested venue waiting for your answer.']);
+                throw ValidationException::withMessages(['capacity' => 'There is no suggested facility waiting for your answer.']);
             }
             $from = collect($request->getVenueNames())->first(fn ($n) => mb_strtolower(trim($n)) === mb_strtolower(trim($venueName)));
             $to = $decision['suggested_venue'];
             // Revalidate: capacity, closures, approved bookings, still active.
             if (! in_array($to, collect($this->alternativeVenues($request, $from))->pluck('name')->all(), true)) {
-                throw ValidationException::withMessages(['capacity' => $to . ' is no longer available for this schedule or cannot hold your participants. Choose another venue.']);
+                throw ValidationException::withMessages(['capacity' => $to . ' is no longer available for this schedule or cannot hold your participants. Choose another facility.']);
             }
 
             $participants = $request->participantsForVenue($from);
@@ -226,7 +226,7 @@ class CapacityExceptions
             $request->save();
             $request->syncRelationalItems($schedules, $allocations === [] ? null : $allocations);
 
-            $detail = $requestor->name . ' accepted the suggested venue ' . $to . ' instead of ' . $from . '. The custodian of ' . $to . ' must verify it.';
+            $detail = $requestor->name . ' accepted the suggested facility ' . $to . ' instead of ' . $from . '. The custodian of ' . $to . ' must verify it.';
             $request->addHistory('capacity_alternative_accepted', $detail, $requestor->id);
             AuditLog::create([
                 'actor_id' => $requestor->id,

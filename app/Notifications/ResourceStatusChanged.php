@@ -39,13 +39,13 @@ class ResourceStatusChanged extends Notification implements ShouldQueueAfterComm
         $custodian = $this->custodianName;
 
         $subject = match($this->resourceType) {
-            'venue' => "Venue {$action}: {$resourceName}",
+            'venue' => "Facility {$action}: {$resourceName}",
             'equipment' => "Equipment {$action}: {$resourceName}",
             default => "Resource {$action}: {$resourceName}"
         };
 
         $message = match($this->resourceType) {
-            'venue' => "The venue \"{$resourceName}\" has been {$action} by {$custodian}.",
+            'venue' => "The facility \"{$resourceName}\" has been {$action} by {$custodian}.",
             'equipment' => "The equipment \"{$resourceName}\" has been {$action} by {$custodian}.",
             default => "A resource has been {$action}."
         };
@@ -71,7 +71,7 @@ class ResourceStatusChanged extends Notification implements ShouldQueueAfterComm
             'status' => $this->status,
             'custodian_name' => $this->custodianName,
             'message' => match($this->resourceType) {
-                'venue' => "Venue \"{$this->resource->name}\" has been {$this->status}.",
+                'venue' => "Facility \"{$this->resource->name}\" has been {$this->status}.",
                 'equipment' => "Equipment \"{$this->resource->name}\" has been {$this->status}.",
                 default => "A resource has been {$this->status}."
             },

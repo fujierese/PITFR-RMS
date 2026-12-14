@@ -90,7 +90,7 @@ class AdminUserManagementTest extends TestCase
             ->assertSee('Name')
             ->assertSee('Sign-in and role')
             ->assertSee('Password and sign-in access')
-            ->assertSee('Venue Custodian')
+            ->assertSee('Facility Custodian')
             ->assertSee('Equipment Custodian')
             ->assertSee('Requestor category')
             ->assertSee('data-edit-field="student"', false)
@@ -358,7 +358,7 @@ class AdminUserManagementTest extends TestCase
             if (str_starts_with($account['account_type'], 'custodian_')) {
                 $this->assertSame($account['first_name'] . ' ' . $account['surname'], $created->name);
                 $this->assertSame(
-                    $account['account_type'] === 'custodian_venue' ? 'Venue Custodian' : 'Equipment Custodian',
+                    $account['account_type'] === 'custodian_venue' ? 'Facility Custodian' : 'Equipment Custodian',
                     $created->position,
                 );
             }
@@ -760,7 +760,7 @@ class AdminUserManagementTest extends TestCase
         $this->actingAs($admin);
 
         foreach ([
-            'custodian_venue' => ['surname' => 'Venue', 'first_name' => 'Custodian', 'position' => 'Forged Position', 'expected_position' => 'Venue Custodian'],
+            'custodian_venue' => ['surname' => 'Venue', 'first_name' => 'Custodian', 'position' => 'Forged Position', 'expected_position' => 'Facility Custodian'],
             'custodian_equipment' => ['surname' => 'Equipment', 'first_name' => 'Custodian', 'position' => 'Forged Position', 'expected_position' => 'Equipment Custodian'],
         ] as $accountType => $details) {
             $this->from(route('admin.users', ['add_user' => 1]))

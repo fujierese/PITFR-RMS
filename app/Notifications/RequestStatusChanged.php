@@ -39,8 +39,8 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
         $statusMap = [
             'needs_revision' => 'Needs revision',
             'needs_reschedule' => 'Needs reschedule',
-            'venue_availability_unavailable' => 'Venue unavailable',
-            'venue_approved' => 'Venue approved',
+            'venue_availability_unavailable' => 'Facility unavailable',
+            'venue_approved' => 'Facility approved',
             'equipment_approved' => 'Equipment approved',
             'equipment_declined' => 'Equipment declined',
             'equipment_issue_reported' => 'Equipment issue reported',
@@ -105,9 +105,9 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
             'rejected' => 'Request Rejected',
             'needs_reschedule' => 'Request Rescheduled',
             'needs_revision' => 'Request Needs Revision',
-            'venue_availability_unavailable' => 'Venue Unavailable',
+            'venue_availability_unavailable' => 'Facility Unavailable',
             'request_cancelled' => 'Request Cancelled',
-            'venue_approved' => 'Venue Approved',
+            'venue_approved' => 'Facility Approved',
             'equipment_approved' => 'Equipment Approved',
             'equipment_declined' => 'Equipment Declined',
             'equipment_issue_reported' => 'Equipment Issue Reported',
@@ -116,10 +116,10 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
             'change_request_rejected' => 'Change Request Rejected',
             // B.8: outsider inquiry workflow.
             'outsider_inquiry_submitted' => 'New Outsider Inquiry',
-            'outsider_inquiry_forwarded' => 'Inquiry Forwarded to Venue Custodian',
-            'outsider_inquiry_endorsed' => 'Inquiry Endorsed by Venue Custodian',
-            'outsider_inquiry_not_endorsed' => 'Inquiry Not Endorsed by Venue Custodian',
-            'outsider_inquiry_custodian_reviewed' => 'Inquiry Reviewed by Venue Custodian',
+            'outsider_inquiry_forwarded' => 'Inquiry Forwarded to Facility Custodian',
+            'outsider_inquiry_endorsed' => 'Inquiry Endorsed by Facility Custodian',
+            'outsider_inquiry_not_endorsed' => 'Inquiry Not Endorsed by Facility Custodian',
+            'outsider_inquiry_custodian_reviewed' => 'Inquiry Reviewed by Facility Custodian',
             'outsider_inquiry_approved' => 'Inquiry Approved, Subject to Requirements',
             'outsider_requirements_sent' => 'Reservation Requirements',
             'outsider_requirements_reported' => 'Requirements Reported Complete',
@@ -146,8 +146,8 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
                 ? (($this->supplyOffice ? "Your request was rescheduled by {$this->supplyOffice}." : 'Your request was rescheduled.') )
                 : (($this->supplyOffice ? "Request {$controlNumber} was rescheduled by {$this->supplyOffice}." : "Request {$controlNumber} was rescheduled.")),
             'venue_availability_unavailable' => $recipientType === 'requestor'
-                ? 'The venue custodian marked the requested schedule unavailable. The Supply Office will coordinate an alternative.'
-                : "The venue for request {$controlNumber} was marked unavailable and needs Supply Office coordination.",
+                ? 'The facility custodian marked the requested schedule unavailable. The Supply Office will coordinate an alternative.'
+                : "The facility for request {$controlNumber} was marked unavailable and needs Supply Office coordination.",
             'needs_revision' => $recipientType === 'requestor'
                 ? (($this->supplyOffice ? "Your request needs revision from {$this->supplyOffice}." : 'Your request needs revision.') )
                 : (($this->supplyOffice ? "Request {$controlNumber} needs revision from {$this->supplyOffice}." : "Request {$controlNumber} needs revision.")),
@@ -177,14 +177,14 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
         $by = $this->actor ? " ({$this->actor})" : '';
 
         return match ($this->status) {
-            'outsider_inquiry_submitted' => "A new outsider reservation inquiry ({$no}) was submitted. Review it and forward it to the venue custodian.",
+            'outsider_inquiry_submitted' => "A new outsider reservation inquiry ({$no}) was submitted. Review it and forward it to the facility custodian.",
             'outsider_inquiry_forwarded' => $client
-                ? "IGP reviewed your inquiry {$no} and forwarded it to the venue custodian to check availability."
-                : "IGP forwarded outsider inquiry {$no} for venue availability review.",
-            'outsider_inquiry_endorsed' => "The venue custodian{$by} endorsed outsider inquiry {$no}. It now needs the Supply Office's decision.",
-            'outsider_inquiry_not_endorsed' => "The venue custodian{$by} did not endorse outsider inquiry {$no}"
+                ? "IGP reviewed your inquiry {$no} and forwarded it to the facility custodian to check availability."
+                : "IGP forwarded outsider inquiry {$no} for facility availability review.",
+            'outsider_inquiry_endorsed' => "The facility custodian{$by} endorsed outsider inquiry {$no}. It now needs the Supply Office's decision.",
+            'outsider_inquiry_not_endorsed' => "The facility custodian{$by} did not endorse outsider inquiry {$no}"
                 . ($this->notes !== '' ? ": {$this->notes}" : '.') . ' The Supply Office will decide.',
-            'outsider_inquiry_custodian_reviewed' => "The venue custodian has reviewed your inquiry {$no}. The Supply Office will now make the decision.",
+            'outsider_inquiry_custodian_reviewed' => "The facility custodian has reviewed your inquiry {$no}. The Supply Office will now make the decision.",
             'outsider_inquiry_approved' => $client
                 ? "The Supply Office approved your inquiry {$no}, subject to the institution's requirements. IGP will contact you about payment and other requirements. Your reservation is confirmed only after these are completed."
                 : "The Supply Office approved outsider inquiry {$no}. Inform the client of the payment and other requirements.",
@@ -223,7 +223,7 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
             if ($recipientType === 'requestor') {
                 $message = 'Your request has been approved.';
             } elseif ($recipientType === 'venue_custodian') {
-                $message = 'The venue portion of this request has been approved.';
+                $message = 'The facility portion of this request has been approved.';
             } elseif ($recipientType === 'equipment_custodian') {
                 $message = 'The equipment portion of this request has been approved.';
             } else {
@@ -373,7 +373,7 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
             'needs_revision'    => '📝 Needs Revision',
             'equipment_returned'=> '🔄 Equipment Returned',
             'request_cancelled' => '❌ Request Cancelled',
-            'venue_approved'    => '✅ Venue Approved',
+            'venue_approved'    => '✅ Facility Approved',
             'equipment_approved'=> '✅ Equipment Approved',
             'change_requested' => '📝 Request Edited — Verification Required',
             'change_request_rejected' => '❌ Change Request Rejected',
@@ -388,7 +388,7 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
             ->line("**Control No:** {$this->facilityRequest->control_number}")
             ->line("**Date:** {$this->facilityRequest->formatDateForDisplay($this->facilityRequest->start_date)}")
             ->line("**Time:** {$this->facilityRequest->formatTimeForDisplay($this->facilityRequest->start_time)}" . ($this->facilityRequest->end_time ? ' - ' . $this->facilityRequest->formatTimeForDisplay($this->facilityRequest->end_time) : ''))
-            ->line("**Venue:** " . implode(', ', $this->facilityRequest->getVenueNames()))
+            ->line("**Facility:** " . implode(', ', $this->facilityRequest->getVenueNames()))
             ->action('View Request', $this->getRequestRouteFor($notifiable));
 
         if ($this->notes) {

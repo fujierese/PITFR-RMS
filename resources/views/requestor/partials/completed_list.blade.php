@@ -35,7 +35,7 @@
                 <p class="text-xs font-semibold text-gray-700">{{ $req->control_number }}</p>
             </div>
             <div class="bg-gray-50 rounded-xl p-3">
-                <p class="text-xs text-gray-400 mb-0.5">Venue Schedules</p>
+                <p class="text-xs text-gray-400 mb-0.5">Facility Schedules</p>
                 @foreach($req->getVenueScheduleSummaries() as $schedule)
                     <p class="text-xs font-semibold text-gray-700">{{ $schedule['venue'] }}: {{ $schedule['label'] }}</p>
                 @endforeach
@@ -49,7 +49,7 @@
         {{-- Approval Status --}}
         <div class="mb-3 flex flex-wrap gap-2">
             <span class="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-medium bg-green-100 text-green-700">
-                🏛️ Venue: {{ ucfirst($req->venue_status) }}
+                🏛️ Facility: {{ ucfirst($req->venue_status) }}
             </span>
             <span class="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full font-medium bg-green-100 text-green-700">
                 🔧 Equipment: {{ ucfirst($req->equipment_status) }}
@@ -68,7 +68,7 @@
         @php $completedVenues = $req->getVenueNames(); @endphp
         @if(!empty($completedVenues))
         <div class="mb-2">
-            <p class="text-xs text-gray-400 mb-1">Venues</p>
+            <p class="text-xs text-gray-400 mb-1">Facilities</p>
             <div class="flex flex-wrap gap-1.5">
                 @foreach($completedVenues as $v)
                     <span class="bg-emerald-50 text-emerald-700 text-xs font-medium px-2.5 py-0.5 rounded-full border border-emerald-100">

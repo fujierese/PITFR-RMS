@@ -23,7 +23,7 @@ class ReservationDecision extends Notification implements ShouldQueueAfterCommit
     /** Short preview per decision: [title, requestor text, custodian text]. */
     public const MESSAGES = [
         'reservation_affected' => ['Reservation Affected', 'Your reservation requires administrative adjustment.', 'A reservation you handle requires administrative adjustment.'],
-        'alternative_venue_assigned' => ['Alternative Venue Assigned', 'An alternative venue has been assigned.', 'A reservation\'s venue changed. Check your assignments.'],
+        'alternative_venue_assigned' => ['Alternative Facility Assigned', 'An alternative facility has been assigned.', 'A reservation\'s facility changed. Check your assignments.'],
         'reservation_rescheduled' => ['Reservation Rescheduled', 'Your reservation schedule has been updated.', 'A reservation you handle was rescheduled.'],
         'reservation_declined' => ['Reservation Declined', 'Your reservation has been declined. View the reason for details.', 'A reservation you handle was declined.'],
         'revision_requested' => ['Revision Requested', 'Please correct your reservation request. View the details.', 'A reservation you handle was returned for revision.'],

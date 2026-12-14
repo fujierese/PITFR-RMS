@@ -102,7 +102,7 @@ class ProcessPendingReviewDeadlines extends Command
 
         if ($request->venue_status !== 'approved') {
             $ids = Venue::query()->whereIn('name', $request->getVenueNames())->pluck('custodian_id')->filter();
-            return ['venue confirmation', User::query()->whereIn('id', $ids)->get()];
+            return ['facility confirmation', User::query()->whereIn('id', $ids)->get()];
         }
 
         if (in_array($request->supply_office_review_status, [null, '', 'pending'], true)) {

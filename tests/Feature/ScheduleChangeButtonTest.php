@@ -81,7 +81,7 @@ class ScheduleChangeButtonTest extends TestCase
             ->assertOk()
             ->assertSee('data-approve-blocked', false)
             ->assertDontSee('Approve Reservation')
-            ->assertSee('Assign Alternative Venue')
+            ->assertSee('Assign Alternative Facility')
             ->assertSee('Mini Hall')
             ->assertDontSee('Decline Reservation') // Unified workflow: no Decline.
             ->assertDontSee('id="open-reschedule-form"', false);
@@ -103,7 +103,7 @@ class ScheduleChangeButtonTest extends TestCase
         $this->actingAs($admin)->get(route('request.show', $approved))
             ->assertOk()
             ->assertDontSee('id="open-reschedule-form"', false)
-            ->assertDontSee('Assign Alternative Venue')
+            ->assertDontSee('Assign Alternative Facility')
             ->assertDontSee('data-conflict-panel', false);
     }
 

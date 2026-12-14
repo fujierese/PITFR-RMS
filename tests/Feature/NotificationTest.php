@@ -162,7 +162,7 @@ class NotificationTest extends TestCase
         $equipmentMessage = (new \App\Notifications\RequestStatusChanged($request, 'approved', '', $venueCustodian->name, $venueCustodian->name, [$equipmentCustodian->name], 'Supply Office'))->toArray($equipmentCustodian)['message'];
 
         $this->assertStringContainsString('Your request has been approved', $requestorMessage);
-        $this->assertStringContainsString('venue portion', strtolower($venueMessage));
+        $this->assertStringContainsString('facility portion', strtolower($venueMessage));
         $this->assertStringContainsString('equipment portion', strtolower($equipmentMessage));
     }
 
@@ -242,7 +242,7 @@ class NotificationTest extends TestCase
 
         $this->assertStringContainsString('Needs revision', $needsRevisionMessage);
         $this->assertStringNotContainsString('Needs_revision', $needsRevisionMessage);
-        $this->assertStringContainsString('Venue approved', $venueApprovedMessage);
+        $this->assertStringContainsString('Facility approved', $venueApprovedMessage);
         $this->assertStringNotContainsString('Venue_approved', $venueApprovedMessage);
     }
 
@@ -290,8 +290,8 @@ class NotificationTest extends TestCase
         $response->assertOk()
             ->assertSee('Request Needs Revision')
             ->assertSee('Your request status has been updated to Needs Revision. Control No: FER-2026-695')
-            ->assertSee('Request Venue Approved')
-            ->assertSee('Your request status has been updated to Venue Approved. Control No: FER-2026-695')
+            ->assertSee('Request Facility Approved')
+            ->assertSee('Your request status has been updated to Facility Approved. Control No: FER-2026-695')
             ->assertSee('Request Final Approved')
             ->assertSee('data-notification-icon="reschedule"', false)
             ->assertSee('data-notification-icon="venue"', false)

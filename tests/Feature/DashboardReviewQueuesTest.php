@@ -80,7 +80,7 @@ class DashboardReviewQueuesTest extends TestCase
 
         $igpHtml = $this->actingAs($igp)->get(route('igp.index'))->assertOk()->getContent();
         $this->assertStringContainsString('Reservation Requests', $igpHtml);
-        $this->assertStringContainsString('coordinate with the Supply Office regarding venue availability', $igpHtml);
+        $this->assertStringContainsString('coordinate with the Supply Office regarding facility availability', $igpHtml);
         $this->assertStringContainsString('data-review-queue-item', $igpHtml);
         $this->assertStringContainsString($inquiry->control_number, $igpHtml);
 

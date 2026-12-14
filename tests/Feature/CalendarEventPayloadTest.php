@@ -97,7 +97,7 @@ class CalendarEventPayloadTest extends TestCase
             ->get(route('calendar.embed', ['select' => 1]))
             ->assertOk()
             ->assertSee('var isDateSelectionMode = false;', false)
-            ->assertSee('Review bookings and tentative requests for your assigned venue.', false)
+            ->assertSee('Review bookings and tentative requests for your assigned facility.', false)
             ->assertDontSee('Select a start date, then an end date.', false);
 
         $admin = User::factory()->create(['role' => 'admin']);
@@ -271,13 +271,13 @@ class CalendarEventPayloadTest extends TestCase
             ->firstWhere('extendedProps.facilityRequestId', $request->id);
 
         $this->assertNotNull($event);
-        $this->assertSame('Awaiting venue confirmation', $event['extendedProps']['displayStatus']);
+        $this->assertSame('Awaiting facility confirmation', $event['extendedProps']['displayStatus']);
         $this->assertTrue($event['extendedProps']['awaitingVenueConfirmation']);
         $this->assertSame(route('request.show', $request->id), $event['extendedProps']['requestUrl']);
 
         $this->get(route('calendar.index'))
             ->assertOk()
-            ->assertSee('Awaiting venue confirmation')
+            ->assertSee('Awaiting facility confirmation')
             ->assertSee('Tentative request, not an approved booking. Select it to review and confirm availability.');
     }
 
@@ -706,7 +706,7 @@ class CalendarEventPayloadTest extends TestCase
             ->assertSee("left: 'today prev,next title'", false)
             ->assertSee('nowIndicator: true', false)
             ->assertSee('Assisted by:', false)
-            ->assertDontSee('Venue color:', false);
+            ->assertDontSee('Facility color:', false);
     }
 
     public function test_cancelled_requests_are_hidden_by_default_and_only_admins_can_include_them(): void

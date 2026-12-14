@@ -19,7 +19,7 @@
             class="mb-6"
             :action="route('supply-office.requests.returns')"
             :search="$searchQuery"
-            placeholder="Search request number, activity, organization, venue, equipment..."
+            placeholder="Search request number, activity, organization, facility, equipment..."
             :filters="[
                 ['type' => 'text', 'name' => 'department', 'label' => 'Department', 'value' => $departmentFilter, 'placeholder' => 'Department'],
                 ['type' => 'text', 'name' => 'venue', 'label' => 'Venue', 'value' => $venueFilter, 'placeholder' => 'Venue'],
@@ -51,7 +51,7 @@
                                     <span class="rounded-full bg-{{ $section['tone'] }}-100 px-2.5 py-1 text-xs font-semibold text-{{ $section['tone'] }}-700">{{ $section['label'] }}</span>
                                 </div>
                                 <div class="mt-2 text-sm text-slate-600">
-                                    <p>Venue: {{ implode(', ', $request->getVenueNames()) ?: '—' }}</p>
+                                    <p>Facility: {{ implode(', ', $request->getVenueNames()) ?: '—' }}</p>
                                     <p>Equipment: {{ implode(', ', $request->getVenueEquipmentLabels() ?: $request->getEquipmentItems()) ?: '—' }}</p>
                                 </div>
                                 </a>

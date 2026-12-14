@@ -26,7 +26,7 @@
             @if($custodianType === 'equipment')
                 <p class="mt-1 text-sm leading-6 text-slate-700">After availability is confirmed, endorse the equipment you can provide or decline it with a reason. Record returns after the activity.</p>
             @else
-                <p class="mt-1 text-sm leading-6 text-slate-700">Confirm whether the venue is free for the requested date and time. This is an availability check, not an approval.</p>
+                <p class="mt-1 text-sm leading-6 text-slate-700">Confirm whether the facility is free for the requested date and time. This is an availability check, not an approval.</p>
             @endif
         </div>
     </div>
@@ -54,7 +54,7 @@
                 <tr>
                     <th class="px-4 py-3 font-medium">Control Number</th>
                     <th class="px-4 py-3 font-medium">Activity</th>
-                    <th class="px-4 py-3 font-medium" colspan="3">Venue schedules and requested equipment</th>
+                    <th class="px-4 py-3 font-medium" colspan="3">Facility schedules and requested equipment</th>
                     <th class="px-4 py-3 font-medium">Status</th>
                     <th class="px-4 py-3 font-medium">Actions</th>
                 </tr>

@@ -10,7 +10,7 @@
 
 <div class="space-y-3">
     <div>
-        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Venue schedules <span class="font-normal normal-case tracking-normal">(earliest first)</span></p>
+        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Facility schedules <span class="font-normal normal-case tracking-normal">(earliest first)</span></p>
         <div class="mt-1.5 space-y-1.5">
             @forelse($venueSchedules as $schedule)
                 @php
@@ -21,12 +21,12 @@
                     <span class="text-slate-600">{{ $schedule['label'] }}</span>
                     @if($custodianType === 'venue')
                         <span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {{ $isAssignedVenue ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
-                            {{ $isAssignedVenue ? 'Your venue' : 'Other venue in request' }}
+                            {{ $isAssignedVenue ? 'Your facility' : 'Other facility in request' }}
                         </span>
                     @endif
                 </div>
             @empty
-                <p class="text-sm text-slate-500">No venue schedule listed</p>
+                <p class="text-sm text-slate-500">No facility schedule listed</p>
             @endforelse
         </div>
     </div>
@@ -63,7 +63,7 @@
                             @foreach($providedItems as $equipmentName => $quantity)
                                 <li class="rounded-md bg-emerald-50 px-2 py-1 text-xs text-emerald-900 ring-1 ring-emerald-200" data-provided-item>
                                     {{ $equipmentName }} <span class="font-semibold text-emerald-700">× {{ $quantity }}</span>
-                                    <span class="ml-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Provided with venue</span>
+                                    <span class="ml-1 text-[10px] font-semibold uppercase tracking-wide text-emerald-700">Provided with facility</span>
                                 </li>
                             @endforeach
                         </ul>

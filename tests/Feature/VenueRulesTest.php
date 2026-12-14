@@ -87,7 +87,7 @@ class VenueRulesTest extends TestCase
             ->assertSee('value="Covered Court"', false);
 
         $this->outsiderSubmit('Gymnasium')
-            ->assertSessionHasErrors(['venue' => 'Gymnasium is not open to outside requestors. Choose another venue.']);
+            ->assertSessionHasErrors(['venue' => 'Gymnasium is not open to outside requestors. Choose another facility.']);
         $this->assertSame(0, FacilityRequest::count());
 
         $this->outsiderSubmit('Covered Court')->assertSessionHasNoErrors();
@@ -167,7 +167,7 @@ class VenueRulesTest extends TestCase
             'end_time' => '17:00',
             'venue' => ['Gymnasium'],
             'revision_reason' => 'Moving this booking to the Gym.',
-        ])->assertSessionHasErrors(['venue' => 'Gymnasium is not open to outside requestors. Choose another venue.']);
+        ])->assertSessionHasErrors(['venue' => 'Gymnasium is not open to outside requestors. Choose another facility.']);
 
         $this->assertSame(0, RevisionHistory::count());
     }
@@ -192,7 +192,7 @@ class VenueRulesTest extends TestCase
         ]);
 
         $this->assertSame(
-            'Gymnasium is not open to outside requestors. Choose another venue.',
+            'Gymnasium is not open to outside requestors. Choose another facility.',
             app(AvailabilityService::class)->checkFacilityRequest($request->fresh(), $request->id)
         );
     }

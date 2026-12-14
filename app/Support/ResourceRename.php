@@ -21,7 +21,7 @@ final class ResourceRename
             ->when($venue, fn ($query) => $query->whereKeyNot($venue->getKey()))
             ->exists();
         if ($duplicate) {
-            return "Another venue is already named \"{$newName}\". Choose a different name.";
+            return "Another facility is already named \"{$newName}\". Choose a different name.";
         }
 
         if ($venue === null || trim((string) $venue->name) === $newName) {
@@ -73,6 +73,6 @@ final class ResourceRename
         $list = $controlNumbers->take(5)->implode(', ') . ($controlNumbers->count() > 5 ? ', …' : '');
 
         return "\"{$currentName}\" can't be renamed while pending or upcoming requests use it ({$list}). "
-            . "Rename it after they finish, or add a new {$kind} and deactivate this one.";
+            . "Rename it after they finish, or add a new " . ($kind === 'venue' ? 'facility' : $kind) . " and deactivate this one.";
     }
 }

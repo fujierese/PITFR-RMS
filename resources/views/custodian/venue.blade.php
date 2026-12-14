@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Venue Management')
+@section('title', 'Facility Management')
 
 @section('content')
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -10,13 +10,13 @@
             <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <span class="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-slate-200">
-                        Venue Management
+                        Facility Management
                     </span>
-                    <h1 class="mt-4 text-3xl font-semibold tracking-tight">Manage Your Venues</h1>
-                    <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300">Add, edit, or manage the status of your assigned venues.</p>
+                    <h1 class="mt-4 text-3xl font-semibold tracking-tight">Manage Your Facilities</h1>
+                    <p class="mt-3 max-w-2xl text-sm leading-6 text-slate-300">Add, edit, or manage the status of your assigned facilities.</p>
                 </div>
                 <span class="inline-flex items-center rounded-full bg-white/15 px-4 py-2 text-sm font-semibold text-slate-100 ring-1 ring-white/10">
-                    {{ $venues->count() }} {{ $venues->count() === 1 ? 'venue assigned' : 'venues assigned' }}
+                    {{ $venues->count() }} {{ $venues->count() === 1 ? 'facility assigned' : 'facilities assigned' }}
                 </span>
             </div>
         </section>
@@ -26,8 +26,8 @@
             <div class="border-b border-slate-200/80 px-4 py-5 sm:px-6 sm:py-6">
                 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <h2 class="text-xl font-semibold text-slate-900">Your Venues</h2>
-                        <p class="mt-1 text-sm text-slate-500">View and manage your assigned venues.</p>
+                        <h2 class="text-xl font-semibold text-slate-900">Your Facilities</h2>
+                        <p class="mt-1 text-sm text-slate-500">View and manage your assigned facilities.</p>
                     </div>
                     <a href="{{ route('custodian.index') }}" class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 sm:w-auto">
                         ← Back to Dashboard
@@ -39,15 +39,15 @@
                 <!-- Venues Table -->
                 @if($venues->isEmpty())
                     <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-8 text-center">
-                        <p class="text-sm text-slate-600">No venues assigned to you yet.</p>
-                        <p class="mt-1 text-xs text-slate-500">Venues added by administrators will appear here.</p>
+                        <p class="text-sm text-slate-600">No facilities assigned to you yet.</p>
+                        <p class="mt-1 text-xs text-slate-500">Facilities added by administrators will appear here.</p>
                     </div>
                 @else
                     <div class="overflow-x-auto">
                         <table class="w-full text-sm">
                             <thead>
                                 <tr class="border-b border-slate-200 bg-slate-50">
-                                    <th class="px-4 py-3 text-left font-semibold text-slate-900">Venue Name</th>
+                                    <th class="px-4 py-3 text-left font-semibold text-slate-900">Facility Name</th>
                                     <th class="px-4 py-3 text-left font-semibold text-slate-900">Capacity</th>
                                     <th class="px-4 py-3 text-center font-semibold text-slate-900">Status</th>
                                     <th class="px-4 py-3 text-right font-semibold text-slate-900">Actions</th>
@@ -84,12 +84,12 @@
                                                     </button>
                                                     
                                                     <div x-show="open" @click.outside="open = false" class="absolute right-0 z-10 mt-2 w-80 rounded-lg bg-white shadow-xl ring-1 ring-slate-200/50 p-6">
-                                                        <h4 class="text-sm font-semibold text-slate-900 mb-4">Edit Venue</h4>
+                                                        <h4 class="text-sm font-semibold text-slate-900 mb-4">Edit Facility</h4>
                                                         <form method="POST" action="{{ route('custodian.venues.update', $venue) }}" class="space-y-4">
                                                             @csrf
                                                             @method('PUT')
                                                             <div class="flex flex-col gap-1">
-                                                                <label class="text-sm font-medium text-slate-700">Venue Name</label>
+                                                                <label class="text-sm font-medium text-slate-700">Facility Name</label>
                                                                 <input type="text" name="name" value="{{ $venue->name }}" class="rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500" required>
                                                             </div>
                                                             <div class="flex flex-col gap-1">

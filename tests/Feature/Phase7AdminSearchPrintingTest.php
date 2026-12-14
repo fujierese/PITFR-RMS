@@ -183,9 +183,9 @@ class Phase7AdminSearchPrintingTest extends TestCase
             ->get(route('request.show', $this->approvedRequest->id))
             ->assertOk()
             ->assertSee('Assigned reviewer(s):')
-            ->assertSee('Venue Reviewer')
+            ->assertSee('Facility Reviewer')
             ->assertSee('Equipment Reviewer')
-            ->assertSee('Venue custodian')
+            ->assertSee('Facility custodian')
             ->assertSee('Equipment custodian');
     }
 
@@ -261,8 +261,8 @@ class Phase7AdminSearchPrintingTest extends TestCase
         $response = $this->actingAs($this->admin)
             ->get(route('request.print', $this->approvedRequest->id))
             ->assertOk()
-            ->assertSee('Venue Schedule(s):')
-            ->assertSee('Facility / Venue')
+            ->assertSee('Facility Schedule(s):')
+            ->assertSee('<span class="title">Facility</span>', false)
             ->assertSee('Equipment')
             ->assertSee('8:00 AM – 5:00 PM')
             ->assertDontSee('Status:</span>');
@@ -292,7 +292,7 @@ class Phase7AdminSearchPrintingTest extends TestCase
             ->assertDontSee('/approval-signature/', false)
             ->assertSee('Approved By (Supply Office)')
             ->assertSee('Digital Approval Records')
-            ->assertSee('by Venue Custodian')
+            ->assertSee('by Facility Custodian')
             ->assertSee('by Supply Office');
     }
 

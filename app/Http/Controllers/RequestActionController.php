@@ -280,10 +280,10 @@ class RequestActionController extends Controller
                 $this->authorize('approveEquipment', $facilityRequest);
             } elseif ($user->isCustodianVenue()) {
                 DB::rollBack();
-                return redirect()->back()->withErrors('Venue availability can only be confirmed before the Supply Office review.');
+                return redirect()->back()->withErrors('Facility availability can only be confirmed before the Supply Office review.');
             } elseif ($user->isCustodianEquipment()) {
                 DB::rollBack();
-                return redirect()->back()->withErrors('The venue custodian and Supply Office must confirm availability before equipment review can begin.');
+                return redirect()->back()->withErrors('The facility custodian and Supply Office must confirm availability before equipment review can begin.');
             } else {
                 DB::rollBack();
                 abort(403);
@@ -320,7 +320,7 @@ class RequestActionController extends Controller
                     $conflictIds = $approvedConflicts->pluck('control_number')->filter()->implode(', ');
                     $facilityRequest->addHistory(
                         'urgent_conflict_detected',
-                        'Urgent priority conflict detected during Venue Custodian review.'
+                        'Urgent priority conflict detected during Facility Custodian review.'
                             . ($conflictIds !== '' ? ' Affected approved reservation(s): ' . $conflictIds . '.' : '')
                             . ' Human decision required before Supply Office confirmation; no reservation was cancelled or moved.',
                         $user->id
@@ -342,7 +342,7 @@ class RequestActionController extends Controller
             if ($isVenueConfirmation && \App\Models\FacilityRequest::venueVerificationEnabled()
                 && $ownVenues !== [] && collect($ownVenues)->every(fn ($name) => $facilityRequest->venueConfirmation($name) !== null)) {
                 DB::rollBack();
-                return redirect()->back()->with('info', 'Your venue confirmation has already been recorded.');
+                return redirect()->back()->with('info', 'Your facility confirmation has already been recorded.');
             }
             // Part 2: a capacity exception is decided by the custodian before the venue is confirmed.
             if ($isVenueConfirmation && \App\Services\CapacityExceptions::enabled()) {
@@ -383,13 +383,13 @@ class RequestActionController extends Controller
                 }
                 $facilityRequest->recordApprovalSignature('venue', $user);
                 $venueNames = $ownVenues !== [] ? $ownVenues : $facilityRequest->getVenueNames();
-                $venueLabel = $venueNames !== [] ? implode(', ', $venueNames) : 'Venue';
+                $venueLabel = $venueNames !== [] ? implode(', ', $venueNames) : 'Facility';
                 $startDate = $facilityRequest->start_date
                     ? \Carbon\Carbon::parse($facilityRequest->start_date)->format('M j, Y')
                     : 'N/A';
                 $facilityRequest->addHistory(
                     'custodian_endorsed',
-                    'Venue Availability confirmed by ' . $user->name . ', ' . $venueLabel . "\n"
+                    'Facility Availability confirmed by ' . $user->name . ', ' . $venueLabel . "\n"
                         . $startDate . "\n"
                         . 'Validation: No approved booking or active scheduling conflict found',
                     $user->id
@@ -419,8 +419,8 @@ class RequestActionController extends Controller
                 'success',
                 $isVenueConfirmation
                     ? ($waitingForOtherVenues !== []
-                        ? 'Your venue is confirmed. Waiting for the custodian of: ' . implode(', ', $waitingForOtherVenues) . '.'
-                        : 'Venue availability confirmed. The request is now waiting for Supply Office confirmation.')
+                        ? 'Your facility is confirmed. Waiting for the custodian of: ' . implode(', ', $waitingForOtherVenues) . '.'
+                        : 'Facility availability confirmed. The request is now waiting for Supply Office confirmation.')
                     : 'Assigned equipment approval recorded.'
             );
         } catch (\Throwable $e) {
@@ -510,7 +510,7 @@ class RequestActionController extends Controller
         if ($isVenueAction) {
             $request->validate(['notes' => ['required', 'string', 'max:1000']]);
         } elseif (! $isEquipmentAction) {
-            abort(409, 'The venue custodian and Supply Office must confirm availability before equipment review begins.');
+            abort(409, 'The facility custodian and Supply Office must confirm availability before equipment review begins.');
         }
 
         DB::beginTransaction();
@@ -550,7 +550,7 @@ class RequestActionController extends Controller
             $facilityRequest->addHistory(
                 $isVenueAction ? 'venue_availability_unavailable' : $statusField . '_rejected',
                 $isVenueAction
-                    ? 'Venue availability marked unavailable by ' . $user->name . ($notes !== '' ? ': ' . $notes : '') . ' Supply Office coordination is required.'
+                    ? 'Facility availability marked unavailable by ' . $user->name . ($notes !== '' ? ': ' . $notes : '') . ' Supply Office coordination is required.'
                     : 'Request rejected by ' . $user->name . ($notes !== '' ? ': ' . $notes : ''),
                 $user->id
             );
@@ -660,7 +660,7 @@ class RequestActionController extends Controller
 
             if (! $facilityRequest->capacityExceptionResolved()) {
                 DB::rollBack();
-                $message = 'The capacity exception has not been approved by the venue custodian.';
+                $message = 'The capacity exception has not been approved by the facility custodian.';
                 if ($request->expectsJson()) {
                     return response()->json(['message' => $message], 409);
                 }
@@ -852,7 +852,7 @@ class RequestActionController extends Controller
     {
         abort_unless($facilityRequest->getAssignedEquipmentForCustodian($user->id) !== [], 403);
         if (! $reviewOpen) {
-            return redirect()->back()->withErrors('Equipment review opens after the venue custodian and Supply Office confirm availability.');
+            return redirect()->back()->withErrors('Equipment review opens after the facility custodian and Supply Office confirm availability.');
         }
         $this->authorize('rejectEquipment', $facilityRequest);
 
@@ -1030,7 +1030,7 @@ class RequestActionController extends Controller
             'reason.required' => 'Give the reason for this decision.',
             'explanation.required' => 'Write an explanation for the requestor.',
             'explanation.min' => 'Write a short explanation (at least 10 characters).',
-            'venue.required_if' => 'Choose the alternative venue.',
+            'venue.required_if' => 'Choose the alternative facility.',
             'start_date.required_if' => 'Choose the new date.',
         ]);
 
@@ -1114,7 +1114,7 @@ class RequestActionController extends Controller
         $venues = $facilityRequest->getVenueNames();
         $venue = collect($venues)->first(fn (string $venueName) => $user->venues()->where('name', $venueName)->exists());
 
-        return $user->name . ($venue ? " - {$venue} Venue Custodian" : ' - Venue Custodian');
+        return $user->name . ($venue ? " - {$venue} Facility Custodian" : ' - Facility Custodian');
     }
 
     private function equipmentActorLabel(FacilityRequest $facilityRequest, User $user): string
@@ -1133,7 +1133,7 @@ class RequestActionController extends Controller
 
         $user = User::where('name', $name)->first();
         if (! $user) {
-            return $name . ' - Venue Custodian';
+            return $name . ' - Facility Custodian';
         }
 
         return $this->venueActorLabel($facilityRequest, $user);

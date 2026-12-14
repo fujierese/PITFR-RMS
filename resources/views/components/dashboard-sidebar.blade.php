@@ -155,7 +155,7 @@
                     ];
                     $navigation[] = [
                         'key' => 'venue-management',
-                        'label' => 'Venue Management',
+                        'label' => 'Facility Management',
                         'route' => route('supply-office.venues.index'),
                         'route_name' => 'supply-office.venues.index',
                         'icon' => '<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l8-4v18m6 0V11l-6-4M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/></svg>',

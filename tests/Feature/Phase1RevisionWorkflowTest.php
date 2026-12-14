@@ -654,7 +654,7 @@ class Phase1RevisionWorkflowTest extends TestCase
         $this->actingAs($requester)
             ->post(route('request.revision.respond', [$request, $revision]), ['response' => 'decline'])
             ->assertRedirect(route('request.show', $request))
-            ->assertSessionHas('success', 'You declined the suggested schedule. Edit your request to choose another venue, date, or time; it will return to venue review.');
+            ->assertSessionHas('success', 'You declined the suggested schedule. Edit your request to choose another facility, date, or time; it will return to facility review.');
 
         $request->refresh();
         $this->assertSame('needs_reschedule', $request->status);

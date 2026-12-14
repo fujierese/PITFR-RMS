@@ -355,7 +355,7 @@ class CustodianController extends Controller
 
             if ($fr->isAwaitingIgpReview()) {
                 DB::rollBack();
-                return back()->withErrors(['action' => 'This outsider inquiry is still with IGP. It reaches the venue custodian once IGP forwards it.']);
+                return back()->withErrors(['action' => 'This outsider inquiry is still with IGP. It reaches the facility custodian once IGP forwards it.']);
             }
 
             // ─── APPROVE / REJECT ACTION ─────────────────────────────────────
@@ -365,12 +365,12 @@ class CustodianController extends Controller
             }
             if ($custodianType === 'equipment' && $fr->supply_office_review_status !== 'confirmed') {
                 DB::rollBack();
-                return back()->withErrors(['action' => 'The venue custodian and Supply Office must confirm availability before equipment review begins.']);
+                return back()->withErrors(['action' => 'The facility custodian and Supply Office must confirm availability before equipment review begins.']);
             }
             if ($custodianType === 'venue'
                 && ($fr->supply_office_review_status !== 'pending' || $fr->venue_status !== 'pending')) {
                 DB::rollBack();
-                return back()->withErrors(['action' => 'Venue availability can only be confirmed before the Supply Office review.']);
+                return back()->withErrors(['action' => 'Facility availability can only be confirmed before the Supply Office review.']);
             }
             if ($custodianType === 'venue' && $validated['action'] === 'approve') {
                 $availability = app(\App\Services\AvailabilityService::class);
@@ -484,7 +484,7 @@ class CustodianController extends Controller
             $fr->addHistory(
                 $historyAction,
                 $custodianType === 'venue'
-                    ? 'Venue availability ' . ($statusValue === 'approved' ? 'confirmed' : 'marked unavailable; Supply Office coordination is required') . ' by ' . $user->name
+                    ? 'Facility availability ' . ($statusValue === 'approved' ? 'confirmed' : 'marked unavailable; Supply Office coordination is required') . ' by ' . $user->name
                     : 'Equipment custodian ' . $user->name . ' ' . $statusValue . ' the request',
                 $user->id
             );
@@ -499,7 +499,7 @@ class CustodianController extends Controller
                 $remarks = trim((string) ($validated['notes'] ?? ''));
                 $fresh->addHistory(
                     $endorsed ? 'outsider_inquiry_endorsed' : 'outsider_inquiry_not_endorsed',
-                    'Venue custodian ' . $user->name . ($endorsed ? ' endorsed the inquiry.' : ' did not endorse the inquiry.') . ($remarks !== '' ? ' Remarks: ' . $remarks : ''),
+                    'Facility custodian ' . $user->name . ($endorsed ? ' endorsed the inquiry.' : ' did not endorse the inquiry.') . ($remarks !== '' ? ' Remarks: ' . $remarks : ''),
                     $user->id
                 );
                 $endorsementNotice = new \App\Notifications\RequestStatusChanged($fresh, $endorsed ? 'outsider_inquiry_endorsed' : 'outsider_inquiry_not_endorsed', $remarks, $user->name);
@@ -511,7 +511,7 @@ class CustodianController extends Controller
             }
 
             if ($custodianType === 'venue' && $statusValue === 'rejected' && ! $fr->isOutsiderInquiry()) {
-                $reason = trim((string) ($validated['notes'] ?? 'The selected venue is unavailable.'));
+                $reason = trim((string) ($validated['notes'] ?? 'The selected facility is unavailable.'));
                 $notification = new \App\Notifications\RequestStatusChanged(
                     $fr,
                     'venue_availability_unavailable',
@@ -837,14 +837,14 @@ class CustodianController extends Controller
     {
         $user = Auth::user();
         // Custodians cannot create venues (spec section 6)
-        abort(403, 'Custodians cannot create venues. Venues are created and assigned by administrators.');
+        abort(403, 'Custodians cannot create facilities. Facilities are created and assigned by administrators.');
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:200'],
             'capacity' => ['nullable', 'integer', 'min:1', 'max:100000'],
         ]);
         Venue::create($validated + ['custodian_id' => $user->id, 'is_active' => true]);
 
-        return redirect()->route('custodian.venue')->with('success', 'Venue added successfully.');
+        return redirect()->route('custodian.venue')->with('success', 'Facility added successfully.');
     }
 
     public function updateVenue(Request $request, Venue $venue)
@@ -860,7 +860,7 @@ class CustodianController extends Controller
         }
         $venue->update($validated);
 
-        return redirect()->route('custodian.venue')->with('success', 'Venue updated successfully.');
+        return redirect()->route('custodian.venue')->with('success', 'Facility updated successfully.');
     }
 
     /**
@@ -869,7 +869,7 @@ class CustodianController extends Controller
      */
     public function toggleVenue(Venue $venue)
     {
-        abort(403, 'Only the Supply Office can enable or disable venues.');
+        abort(403, 'Only the Supply Office can enable or disable facilities.');
     }
 
     public function storeEquipment(Request $request)

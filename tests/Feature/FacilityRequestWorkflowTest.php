@@ -184,7 +184,7 @@ class FacilityRequestWorkflowTest extends TestCase
         $this->actingAs($custodian)
             ->post(route('request.custodian.verify', $facilityRequest), ['notes' => 'Venue is available'])
             ->assertRedirect()
-            ->assertSessionHas('success', 'Venue availability confirmed. The request is now waiting for Supply Office confirmation.')
+            ->assertSessionHas('success', 'Facility availability confirmed. The request is now waiting for Supply Office confirmation.')
             ->assertSessionHasNoErrors();
 
         $facilityRequest->refresh();
@@ -330,7 +330,7 @@ class FacilityRequestWorkflowTest extends TestCase
             ->assertSee('1 additional');
 
         $html = $response->getContent();
-        $equipmentStart = strrpos(substr($html, 0, strpos($html, 'Provided with venue')), 'Equipment');
+        $equipmentStart = strrpos(substr($html, 0, strpos($html, 'Provided with facility')), 'Equipment');
         $proposalStart = strpos($html, 'Proposal', $equipmentStart);
         $equipmentSection = substr($html, $equipmentStart, $proposalStart - $equipmentStart);
 
@@ -374,7 +374,7 @@ class FacilityRequestWorkflowTest extends TestCase
             ->get(route('request.show', $facilityRequest));
 
         $response->assertOk()
-            ->assertSee('Current stage: Venue Availability Confirmation')
+            ->assertSee('Current stage: Facility Availability Confirmation')
             ->assertSee('Reservation Approval')
             ->assertDontSee('Current Workflow Stage')
             ->assertDontSee('>Equipment Review</p>', false);
@@ -386,7 +386,7 @@ class FacilityRequestWorkflowTest extends TestCase
         $this->assertNotFalse($supplyReviewPosition);
         $this->assertNotFalse($venueReviewPosition);
         $this->assertLessThan($supplyReviewPosition, $venueReviewPosition);
-        $this->assertSame(1, substr_count($html, 'Current stage: Venue Availability Confirmation'));
+        $this->assertSame(1, substr_count($html, 'Current stage: Facility Availability Confirmation'));
 
         $facilityRequest->forceFill([
             'supply_office_review_status' => 'pending',
@@ -441,7 +441,7 @@ class FacilityRequestWorkflowTest extends TestCase
             ->assertOk()
             ->assertSee('Workflow progress')
             ->assertSee('Next action:')
-            ->assertSee('Waiting for the assigned venue custodian to confirm availability.');
+            ->assertSee('Waiting for the assigned facility custodian to confirm availability.');
     }
 
     public function test_request_details_show_stage_specific_pending_and_approval_messages_with_person_and_role(): void
@@ -542,7 +542,7 @@ class FacilityRequestWorkflowTest extends TestCase
         $response->assertSee('Sound System');
         $response->assertSee('Qty 2');
         $response->assertSee('Pending Equipment Custodian Approval');
-        $response->assertSee('The venue custodian and Supply Office confirmed availability. The assigned equipment custodian is now reviewing this request.');
+        $response->assertSee('The facility custodian and Supply Office confirmed availability. The assigned equipment custodian is now reviewing this request.');
         $response->assertDontSee('Current approver');
         $response->assertDontSee('The request will continue through the existing approval workflow without changing the backend process.');
     }

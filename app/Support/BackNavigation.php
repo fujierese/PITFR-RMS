@@ -35,7 +35,7 @@ class BackNavigation
         'notifications.index' => 'Notifications',
         'custodian.index' => 'Dashboard',
         'custodian.assignments' => 'My Assignments',
-        'custodian.venue' => 'My Venues',
+        'custodian.venue' => 'My Facilities',
         'custodian.equipment' => 'My Equipment',
         'igp.index' => 'IGP Dashboard',
         'supply-office.index' => 'Dashboard',

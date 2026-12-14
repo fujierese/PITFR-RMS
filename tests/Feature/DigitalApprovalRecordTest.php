@@ -79,7 +79,7 @@ class DigitalApprovalRecordTest extends TestCase
         $html = $this->actingAs($requester)->get(route('request.print', $request->id))->assertOk()->getContent();
 
         $this->assertStringContainsString('Digital Approval Records', $html);
-        $this->assertStringContainsString('by Venue Custodian', $html);
+        $this->assertStringContainsString('by Facility Custodian', $html);
         $this->assertStringContainsString('by Supply Office', $html);
         $this->assertStringContainsString('Ref: ' . $venueReference, $html);
         $this->assertStringContainsString('Ref: ' . $finalReference, $html);

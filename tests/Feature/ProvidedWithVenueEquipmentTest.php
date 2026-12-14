@@ -79,7 +79,7 @@ class ProvidedWithVenueEquipmentTest extends TestCase
         $this->assertSame(1, \DB::table('request_equipment')->where('facility_request_id', $request->id)->where('name', 'Sound System')->where('provided_with_venue', true)->count());
 
         $this->actingAs($this->student)->get(route('request.show', $request))
-            ->assertOk()->assertSee('Provided with venue')->assertSee('data-provided-item', false)->assertSee('Sound System × 1');
+            ->assertOk()->assertSee('Provided with facility')->assertSee('data-provided-item', false)->assertSee('Sound System × 1');
     }
 
     public function test_the_custodian_of_a_provided_item_is_notified_once_with_the_details_and_must_review(): void
@@ -92,7 +92,7 @@ class ProvidedWithVenueEquipmentTest extends TestCase
         $body = $notices->first()->data['body'];
         $this->assertStringContainsString('Ana Santos', $body);
         $this->assertStringContainsString('Tables ×1', $body);
-        $this->assertStringContainsString('Sound System ×1 (provided with venue)', $body);
+        $this->assertStringContainsString('Sound System ×1 (provided with facility)', $body);
         $this->assertStringContainsString('CHIC', $body);
         $this->assertStringContainsString($request->start_date->format('M j, Y'), $body);
         $this->assertSame(0, $this->projectorCustodian->notifications()->count(), 'Only custodians of the items are told.');

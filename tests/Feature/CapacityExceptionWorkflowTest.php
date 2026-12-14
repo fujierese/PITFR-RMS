@@ -79,10 +79,10 @@ class CapacityExceptionWorkflowTest extends TestCase
         $request = $this->request();
 
         $this->actingAs($this->gymCustodian)->get(route('request.show', $request))->assertOk()
-            ->assertSee('Awaiting Venue Custodian Decision')->assertSee('The whole department attends.')
+            ->assertSee('Awaiting Facility Custodian Decision')->assertSee('The whole department attends.')
             ->assertSee('Approve Capacity Exception')->assertSee('Do Not Approve Capacity Exception');
         $this->actingAs($this->supply)->get(route('request.show', $request))->assertOk()
-            ->assertSee('Awaiting Venue Custodian Decision')->assertDontSee('Approve Capacity Exception');
+            ->assertSee('Awaiting Facility Custodian Decision')->assertDontSee('Approve Capacity Exception');
 
         $this->decide($this->hallCustodian, $request, ['decision' => 'approved'])->assertForbidden();
         $this->decide($this->supply, $request, ['decision' => 'approved'])->assertForbidden();
@@ -140,7 +140,7 @@ class CapacityExceptionWorkflowTest extends TestCase
 
         $this->actingAs($this->requestor)->get(route('request.show', $request))->assertOk()
             ->assertSee('Fire code allows only 50 people.')
-            ->assertSee('Choose another venue')
+            ->assertSee('Choose another facility')
             ->assertSee('Mini Hall') // fits 120 and is free
             ->assertDontSee('Accept Mini Hall');
     }
@@ -160,7 +160,7 @@ class CapacityExceptionWorkflowTest extends TestCase
             'decision' => 'not_approved', 'reason' => 'Too many people for the gym.', 'next_step' => 'suggest_venue',
             'suggested_venue' => 'Covered Court', 'recommendation' => 'The court fits everyone.',
         ])->assertSessionHasNoErrors();
-        $this->assertSame(['Gymnasium'], $request->fresh()->getVenueNames(), 'The venue is not replaced without the requestor.');
+        $this->assertSame(['Gymnasium'], $request->fresh()->getVenueNames(), 'The facility is not replaced without the requestor.');
 
         $this->actingAs($this->requestor)->get(route('request.show', $request))->assertSee('Accept Covered Court');
         $this->actingAs($this->supply)->post(route('request.capacity-exception.accept', $request->id), ['venue' => 'Gymnasium'])->assertForbidden();
@@ -186,7 +186,7 @@ class CapacityExceptionWorkflowTest extends TestCase
 
         $this->actingAs($this->hallCustodian)->post(route('request.custodian.verify', $request))->assertSessionHasNoErrors()
             ->assertSessionHas('success', fn ($m) => str_contains((string) $m, 'Covered Court'));
-        $this->assertSame('pending', $request->fresh()->venue_status, 'One custodian does not confirm the other venue.');
+        $this->assertSame('pending', $request->fresh()->venue_status, 'One custodian does not confirm the other facility.');
         $this->assertNotNull($request->fresh()->venueConfirmation('Mini Hall'));
         $this->actingAs($this->hallCustodian)->post(route('request.custodian.verify', $request))->assertSessionHas('info');
 

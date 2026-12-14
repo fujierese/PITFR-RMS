@@ -74,13 +74,13 @@
                     <p class="text-sm text-gray-500 mt-1">
                         @switch($role)
                             @case('guest')
-                                Review venue and equipment availability before signing in to submit a request.
+                                Review facility and equipment availability before signing in to submit a request.
                                 @break
                             @case('requestor')
-                                Review venue and equipment availability, track your requests, and submit a new reservation request.
+                                Review facility and equipment availability, track your requests, and submit a new reservation request.
                                 @break
                             @case('custodian')
-                                Review verification tasks for your assigned venues or equipment and keep inventory status updated.
+                                Review verification tasks for your assigned facilities or equipment and keep inventory status updated.
                                 @break
                             @case('admin')
                                 View governance summaries, operational oversight, and audit-ready system details for facility administration.
@@ -162,7 +162,7 @@
                         <tr>
                             <th class="px-4 py-3">Control #</th>
                             <th class="px-4 py-3">Activity</th>
-                            <th class="px-4 py-3">Venue Schedules</th>
+                            <th class="px-4 py-3">Facility Schedules</th>
                             <th class="px-4 py-3">Status</th>
                             <th class="px-4 py-3">Actions</th>
                         </tr>
@@ -254,8 +254,8 @@
                             <tr>
                                 <th class="px-4 py-3">Control #</th>
                                 <th class="px-4 py-3">Activity</th>
-                                <th class="px-4 py-3">Venue Schedules</th>
-                                <th class="px-4 py-3">Venue / Equipment</th>
+                                <th class="px-4 py-3">Facility Schedules</th>
+                                <th class="px-4 py-3">Facility / Equipment</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200 bg-white">
@@ -294,7 +294,7 @@
                             <tr>
                                 <th class="px-4 py-3">Control #</th>
                                 <th class="px-4 py-3">Activity</th>
-                                <th class="px-4 py-3">Venue Schedules</th>
+                                <th class="px-4 py-3">Facility Schedules</th>
                                 <th class="px-4 py-3">Status</th>
                                 <th class="px-4 py-3">Actions</th>
                             </tr>
@@ -368,13 +368,13 @@
                 <aside class="gcal-sidebar" aria-label="Calendar legend">
                     <p class="text-xs leading-5 gcal-muted-text">
                         @if($user && $user->isCustodianVenue())
-                            Review bookings and tentative requests for your assigned venue. Use the request workflow to confirm availability or report a conflict.
+                            Review bookings and tentative requests for your assigned facility. Use the request workflow to confirm availability or report a conflict.
                         @elseif($user && $user->isCustodianEquipment())
-                            Review venue schedules for context. Confirm equipment availability in your assigned equipment review queue.
+                            Review facility schedules for context. Confirm equipment availability in your assigned equipment review queue.
                         @elseif($user && $user->isAdmin())
                             Review approved bookings and tentative requests to assess schedule conflicts and coordinate availability.
                         @elseif($user && $user->isRequestee())
-                            Review venue bookings and tentative requests before submitting your reservation request.
+                            Review facility bookings and tentative requests before submitting your reservation request.
                         @else
                             Review approved bookings and pending requests as availability context before contacting the Supply Office.
                         @endif
@@ -382,7 +382,7 @@
 
                     <div class="mt-5">
                         <div class="flex items-center justify-between gap-2">
-                            <h3 class="gcal-side-heading">Venues</h3>
+                            <h3 class="gcal-side-heading">Facilities</h3>
                             <button type="button" class="gcal-filter-reset hidden" data-filter-reset>Show all</button>
                         </div>
                         <p class="mt-1 text-xs gcal-muted-text">Click an item to show or hide it.</p>
@@ -403,7 +403,7 @@
                             <li><button type="button" class="gcal-side-item gcal-filter" data-filter-group="status" data-filter-key="maintenance" aria-pressed="true"><span class="gcal-sample gcal-sample--maintenance"></span><span>Maintenance / closure</span></button></li>
                             <li><button type="button" class="gcal-side-item gcal-filter" data-filter-group="status" data-filter-key="requested" aria-pressed="true"><span class="gcal-sample gcal-sample--requested"></span><span>Requested schedule</span></button></li>
                             @if($user && $user->isCustodianVenue())
-                                <li><button type="button" class="gcal-side-item gcal-filter" data-filter-group="status" data-filter-key="awaiting" aria-pressed="true"><span class="gcal-sample gcal-sample--awaiting"></span><span>Awaiting venue confirmation</span></button></li>
+                                <li><button type="button" class="gcal-side-item gcal-filter" data-filter-group="status" data-filter-key="awaiting" aria-pressed="true"><span class="gcal-sample gcal-sample--awaiting"></span><span>Awaiting facility confirmation</span></button></li>
                             @endif
                         </ul>
                         @if($user && $user->isCustodianVenue())
@@ -411,7 +411,7 @@
                         @endif
                     </div>
 
-                    <p class="mt-5 text-xs leading-5 gcal-muted-text">No event shown = no request listed for that date; check venue and time availability before submitting.</p>
+                    <p class="mt-5 text-xs leading-5 gcal-muted-text">No event shown = no request listed for that date; check facility and time availability before submitting.</p>
 
                     @if($user && $user->isAdmin())
                         <label for="include-cancelled-events" class="mt-4 inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
@@ -770,7 +770,7 @@
                             <p class="mt-1 text-xs text-amber-700">Schedule details only. Confirm availability in the Supply Office workflow.</p>
                         </div>
                         <dl class="grid gap-4 sm:grid-cols-2">
-                            <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Venue</dt><dd class="mt-1 text-sm font-bold text-slate-900">${venueNames}</dd></div>
+                            <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Facility</dt><dd class="mt-1 text-sm font-bold text-slate-900">${venueNames}</dd></div>
                             <div><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Date</dt><dd class="mt-1 text-sm font-bold text-slate-900">${escapeHtml(formatDate(startDateValue))}${endDateValue && endDateValue !== startDateValue ? ` – ${escapeHtml(formatDate(endDateValue))}` : ''}</dd></div>
                             <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase tracking-wide text-slate-500">Time</dt><dd class="mt-1 text-sm font-bold text-slate-900">${escapeHtml(formatTime(request.start_time))} – ${escapeHtml(formatTime(request.end_time))}</dd></div>
                         </dl>
@@ -806,7 +806,7 @@
                         </div>
                         <div class="space-y-4">
                             <div>
-                                <label class="block text-sm font-semibold text-slate-700 mb-2">Venue</label>
+                                <label class="block text-sm font-semibold text-slate-700 mb-2">Facility</label>
                                 <input type="text" value="${venue}" readonly class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-slate-50 text-slate-700">
                             </div>
                             <div>
@@ -838,7 +838,7 @@
             <div class="text-center">
                 <div class="text-5xl mb-4">📅</div>
                 <h2 class="text-xl font-bold text-gray-800 mb-2">Availability Check</h2>
-                <p class="text-gray-600 mb-6">There are no public requests on this date. The venue appears available for a new reservation request.</p>
+                <p class="text-gray-600 mb-6">There are no public requests on this date. The facility appears available for a new reservation request.</p>
                 @if ($role === 'requestor')
                     <a href="{{ route('requestor.index', ['tab' => 'create']) }}" class="inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white px-6 py-2 rounded-lg font-semibold transition">
                         Create Request
@@ -2155,7 +2155,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 var labelMap = {
                     approved: 'Approved',
                     pending: 'Pending',
-                'awaiting venue confirmation': 'Awaiting venue confirmation',
+                'awaiting facility confirmation': 'Awaiting facility confirmation',
                 rejected: 'Rejected',
                     cancelled: 'Cancelled',
                     completed: 'Completed',
@@ -2180,7 +2180,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (normalized === 'pending') {
                     return 'status-pending';
                 }
-                if (normalized === 'awaiting venue confirmation') {
+                if (normalized === 'awaiting facility confirmation' || normalized === 'awaiting venue confirmation') {
                     return 'status-awaiting-venue-confirmation';
                 }
                 if (['rejected', 'conflict', 'urgent'].includes(normalized)) {
@@ -2685,7 +2685,7 @@ document.addEventListener('DOMContentLoaded', function() {
                             if (dateText) tooltipContent += '<div class="calendar-event-tooltip__row"><strong>Date:</strong> ' + __esc(dateText) + '</div>';
                             if (timeText) tooltipContent += '<div class="calendar-event-tooltip__row"><strong>Time:</strong> ' + __esc(timeText) + '</div>';
                             if (venueText) {
-                                tooltipContent += '<div class="calendar-event-tooltip__row"><strong>Venue:</strong> ' + venueText + '</div>';
+                                tooltipContent += '<div class="calendar-event-tooltip__row"><strong>Facility:</strong> ' + venueText + '</div>';
                             }
                             if (event.extendedProps && event.extendedProps.equipment && event.extendedProps.equipment.length) {
                                 tooltipContent += '<div class="calendar-event-tooltip__row"><strong>Equipment:</strong> ' + __esc(event.extendedProps.equipment.join(', ')) + '</div>';
@@ -3276,7 +3276,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
                 info.el.title = (info.event.title ? info.event.title + '\n' : '')
                     + (info.event.extendedProps.awaitingVenueConfirmation
-                        ? 'Awaiting venue confirmation. Select to review this request.'
+                        ? 'Awaiting facility confirmation. Select to review this request.'
                         : 'Select to review request details.');
 
                 refreshEventMarquees(info.el);

@@ -36,7 +36,7 @@
             @if($custodianType === 'equipment')
                 <p class="mt-1 text-sm leading-6 text-slate-700">After availability is confirmed, endorse the equipment you can provide or decline it with a reason. Record returns after the activity.</p>
             @else
-                <p class="mt-1 text-sm leading-6 text-slate-700">Confirm whether the venue is free for the requested date and time. This is an availability check, not an approval.</p>
+                <p class="mt-1 text-sm leading-6 text-slate-700">Confirm whether the facility is free for the requested date and time. This is an availability check, not an approval.</p>
             @endif
         </div>
     </div>
@@ -47,7 +47,7 @@
     id="custodian-review-queue-heading"
     :heading="$custodianType === 'venue' ? 'Availability Review Required' : 'Equipment Review Required'"
     :description="$custodianType === 'venue'
-        ? 'The venue is confirmed. Check each venue on the calendar, then confirm availability or report any scheduling conflicts.'
+        ? 'The facility is confirmed. Check each facility on the calendar, then confirm availability or report any scheduling conflicts.'
         : 'Review the requested equipment, verify its availability and quantity, then confirm or report any equipment-related issues.'"
     :count="$reviewRequiredCount">
     @forelse($reviewRequiredRequests as $req)
@@ -70,7 +70,7 @@
         </x-review-queue-item>
     @empty
         <p class="rounded-2xl bg-slate-50 p-5 text-sm text-slate-600">
-            {{ $custodianType === 'venue' ? 'No venue availability checks are waiting for you.' : 'No equipment reviews are waiting for you.' }}
+            {{ $custodianType === 'venue' ? 'No facility availability checks are waiting for you.' : 'No equipment reviews are waiting for you.' }}
         </p>
     @endforelse
     @if($reviewRequiredCount > $reviewRequiredRequests->count())

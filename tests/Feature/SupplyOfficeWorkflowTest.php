@@ -62,7 +62,7 @@ class SupplyOfficeWorkflowTest extends TestCase
         $this->actingAs($admin)
             ->get(route('supply-office.venues.index'))
             ->assertOk()
-            ->assertSee('Venue Custodian Person — Venue Custodian');
+            ->assertSee('Venue Custodian Person — Facility Custodian');
         $this->get(route('supply-office.equipment.index'))
             ->assertOk()
             ->assertSee('Equipment Custodian Person — Equipment Custodian');
@@ -82,7 +82,7 @@ class SupplyOfficeWorkflowTest extends TestCase
         $this->get(route('supply-office.venues.index', ['edit_venue' => $venue->id]))
             ->assertOk()
             ->assertSee('Editing: Main Auditorium')
-            ->assertSee('Assigned venue custodian')
+            ->assertSee('Assigned facility custodian')
             ->assertSee('Save changes')
             ->assertSee('Cancel');
 
@@ -261,7 +261,7 @@ class SupplyOfficeWorkflowTest extends TestCase
             ->assertOk()
             ->assertDontSee(route('supply-office.requests.final-approval'), false)
             ->assertSee('Availability review')
-            ->assertSee('Confirm availability after the venue custodian, or mark the request unavailable if it conflicts.');
+            ->assertSee('Confirm availability after the facility custodian, or mark the request unavailable if it conflicts.');
     }
 
     public function test_supply_office_availability_button_uses_confirmation_loading_label(): void
@@ -296,7 +296,7 @@ class SupplyOfficeWorkflowTest extends TestCase
             ->assertSee('data-availability-group="' . $group . '"', false)
             ->assertSee('data-availability-actions="' . $group . '" class="hidden flex flex-wrap gap-2"', false)
             ->assertSee('data-availability-confirm="' . $group . '"', false)
-            ->assertSee('data-swal-title="Confirm venue and equipment availability?"', false)
+            ->assertSee('data-swal-title="Confirm facility and equipment availability?"', false)
             ->assertDontSee('Mark Unavailable', false)
             ->assertDontSee('Conflict / reschedule note', false)
             ->assertSee('Availability Review Required', false);
@@ -537,25 +537,25 @@ class SupplyOfficeWorkflowTest extends TestCase
         $this->actingAs($custodian)
             ->get(route('request.show', $request))
             ->assertOk()
-            ->assertSee('Check venue calendar')
+            ->assertSee('Check facility calendar')
             ->assertSee('calendar/embed?venue=Gymnasium', false)
             ->assertSee('id="staff-venue-calendar-modal"', false)
-            ->assertSee('data-venue-calendar-description="Review bookings and tentative requests for your assigned venue; use the request workflow to confirm availability."', false)
+            ->assertSee('data-venue-calendar-description="Review bookings and tentative requests for your assigned facility; use the request workflow to confirm availability."', false)
             ->assertSee('<dialog', false)
             ->assertDontSee('Open full calendar in a new tab')
-            ->assertSee('Confirm venue is available')
+            ->assertSee('Confirm facility is available')
             ->assertSee('data-availability-confirm="custodian-venue-' . $request->id . '"', false)
             ->assertSee('class="hidden sm:flex-1"', false)
             ->assertSee('data-availability-check-url="' . route('calendar.request-availability-check', $request) . '"', false)
-            ->assertSee('data-swal-title="Confirm the venue is available?"', false)
+            ->assertSee('data-swal-title="Confirm the facility is available?"', false)
             ->assertSee('Suggest a new schedule')
             ->assertSee('sm:flex-1 inline-flex items-center justify-center rounded-2xl border border-amber-300', false)
-            ->assertSee('We checked all requested venue schedules. We’ll check again before you confirm.')
-            ->assertDontSee('Explain why this venue is unavailable')
-            ->assertDontSee('Mark Venue Unavailable')
+            ->assertSee('We checked all requested facility schedules. We’ll check again before you confirm.')
+            ->assertDontSee('Explain why this facility is unavailable')
+            ->assertDontSee('Mark Facility Unavailable')
             ->assertDontSee('request.custodian.reject', false)
             ->assertSee('data-availability-actions="custodian-venue-' . $request->id . '"', false)
-            ->assertSee('Change the date, time or venue. The venue custodian checks availability again before confirming.')
+            ->assertSee('Change the date, time or facility. The facility custodian checks availability again before confirming.')
             ->assertSee('id="venue-reschedule-feedback"', false)
             ->assertSee('title: \'Suggested schedule sent\'', false)
             ->assertSee('The requestor and affected custodians will be notified.')
@@ -592,9 +592,9 @@ class SupplyOfficeWorkflowTest extends TestCase
         $this->actingAs($custodian)
             ->get(route('request.show', $request))
             ->assertOk()
-            ->assertSee('Suggested by ' . $custodian->name . ' (Venue Custodian).')
+            ->assertSee('Suggested by ' . $custodian->name . ' (Facility Custodian).')
             ->assertSee('The current request schedule remains unchanged until required responses are received.')
-            ->assertSee('Reason from Venue Custodian')
+            ->assertSee('Reason from Facility Custodian')
             ->assertSee('Your response needed')
             ->assertDontSee('The Supply Office proposed a reservation change.')
             ->assertDontSee('The approved booking remains unchanged');
@@ -632,7 +632,7 @@ class SupplyOfficeWorkflowTest extends TestCase
         $this->actingAs($custodian)
             ->get(route('request.show', $request))
             ->assertOk()
-            ->assertSee('Review the suggested venue schedule')
+            ->assertSee('Review the suggested facility schedule')
             ->assertSee('Check suggested schedule');
 
         $this->actingAs($custodian)

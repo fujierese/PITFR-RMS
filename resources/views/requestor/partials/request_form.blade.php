@@ -313,7 +313,7 @@
                     <div class="mb-5 border-b border-slate-200 pb-4">
                         <div class="flex items-center justify-between gap-4">
                             <div>
-                                <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500">Section III. Venue</p>
+                                <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500">Section III. Facility</p>
                             </div>
                             <p class="text-xs text-slate-500">Choose one or more</p>
                         </div>
@@ -344,12 +344,12 @@
                                     @if ($capacityRulesEnabled)
                                         {{-- D2: each venue is its own booking with its own participant count. --}}
                                         <div class="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                                            <label for="venue_participants_{{ $loop->index }}">Participants at this venue</label>
+                                            <label for="venue_participants_{{ $loop->index }}">Participants at this facility</label>
                                             <input id="venue_participants_{{ $loop->index }}" type="number" min="1" inputmode="numeric" name="venue_participants[{{ $v }}]" value="{{ old('venue_participants', [])[$v] ?? '' }}" data-venue-participants class="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm text-slate-800">
                                         </div>
                                         <p class="mt-2 hidden rounded-lg bg-slate-100 px-2 py-1.5 text-xs font-medium text-slate-600" data-capacity-block></p>
                                         <div class="mt-2 hidden" data-capacity-exception>
-                                            <button type="button" class="text-xs font-semibold text-amber-700 underline" data-capacity-exception-toggle>Need this venue anyway? Request a capacity exception</button>
+                                            <button type="button" class="text-xs font-semibold text-amber-700 underline" data-capacity-exception-toggle>Need this facility anyway? Request a capacity exception</button>
                                             <div class="mt-2 hidden" data-capacity-exception-fields>
                                                 <label for="capacity_exception_{{ $loop->index }}" class="text-xs font-semibold text-slate-600">Reason for the exception</label>
                                                 <textarea id="capacity_exception_{{ $loop->index }}" name="capacity_exceptions[{{ $v }}]" rows="2" maxlength="500" data-capacity-exception-reason class="mt-1 w-full rounded-lg border border-amber-300 bg-white px-2 py-1.5 text-sm text-slate-800" placeholder="e.g. Only part of the group is inside at one time">{{ old('capacity_exceptions', [])[$v] ?? '' }}</textarea>
@@ -431,8 +431,8 @@
                     <div class="mb-5 border-b border-slate-200 pb-4">
                         <div class="flex items-center justify-between gap-4">
                             <div>
-                                <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500">Equipment by Venue</p>
-                                <p class="mt-1 text-sm text-slate-500">Equipment that comes with a venue is already included. Select only extra items.</p>
+                                <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-500">Equipment by Facility</p>
+                                <p class="mt-1 text-sm text-slate-500">Equipment that comes with a facility is already included. Select only extra items.</p>
                             </div>
                             <div class="flex items-center gap-2">
                             </div>
@@ -470,7 +470,7 @@
                                 <h4 class="mb-3 font-semibold text-slate-800">{{ $venueName }} equipment</h4>
                                 @if($venueDefaults !== [])
                                     <p class="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-                                        Provided with this venue (not a separate equipment request): {{ implode(', ', $venueDefaults) }}
+                                        Provided with this facility (not a separate equipment request): {{ implode(', ', $venueDefaults) }}
                                     </p>
                                 @endif
                                 @if($venueName === 'Balay Alumni')
@@ -501,7 +501,7 @@
                                             {{-- Follow-up fixes: provided with the venue; read-only, not taken from inventory. --}}
                                             <div class="flex items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4" data-included-equipment="{{ $itemName }}" data-provided-venue="{{ $venueName }}" data-provided-quantity="{{ $providedQuantity }}">
                                                 <span class="text-sm font-medium text-slate-700">{{ $itemName }} <span class="text-xs font-normal text-slate-500">× {{ $providedQuantity }}</span></span>
-                                                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-700">Provided with venue</span>
+                                                <span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-700">Provided with facility</span>
                                             </div>
                                         @elseif($isVisible)
                                             <div class="equipment-row flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between {{ $itemAvailable > 0 ? 'hover:border-purple-400 hover:bg-purple-50/70' : 'border-red-100 bg-red-50/70 opacity-70' }} {{ $isSelected ? 'border-emerald-300 bg-emerald-50/60' : '' }}" data-available="{{ $itemAvailable }}" data-total="{{ $itemQty }}" data-name="{{ $itemName }}" data-venue="{{ $venueName }}" data-index="{{ $itemIndex }}">
@@ -534,10 +534,10 @@
                     <div class="mb-5 border-b border-emerald-200 pb-4">
                         <div class="flex items-center justify-between gap-4">
                             <div>
-                                <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-emerald-700">Venue Equipment Included</p>
-                                <p class="mt-1 text-sm text-emerald-700">This venue already includes the following equipment.</p>
+                                <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-emerald-700">Facility Equipment Included</p>
+                                <p class="mt-1 text-sm text-emerald-700">This facility already includes the following equipment.</p>
                             </div>
-                            <span class="inline-flex items-center rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700">Included by venue</span>
+                            <span class="inline-flex items-center rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700">Included by facility</span>
                         </div>
                     </div>
                     <ul id="venue-default-equipment-list" class="space-y-2 text-sm text-emerald-800"></ul>
@@ -556,7 +556,7 @@
                             <p id="summary-activity" class="mt-2 text-sm font-semibold text-slate-800">Not specified</p>
                         </div>
                         <div class="rounded-2xl border border-slate-200 bg-white p-4">
-                            <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Venue</p>
+                            <p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Facility</p>
                             <p id="summary-venue" class="mt-2 text-sm font-semibold text-slate-800">Not selected</p>
                         </div>
                         <div class="rounded-2xl border border-slate-200 bg-white p-4">
@@ -666,7 +666,7 @@
                                         <span class="required-asterisk">*</span>
                                     @endif
                                 </label>
-                                <p class="mb-3 text-xs text-slate-500">Describe the activity, its objectives and how the venue and equipment will be used.</p>
+                                <p class="mb-3 text-xs text-slate-500">Describe the activity, its objectives and how the facility and equipment will be used.</p>
                                 <div data-upload-box class="rounded-[32px] border-2 border-dashed border-slate-300 bg-slate-50 px-8 pb-8 pt-8 transition duration-200 hover:border-emerald-400">
                                     <div class="space-y-3 text-center">
                                         <svg class="mx-auto h-14 w-14 text-slate-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
@@ -861,7 +861,7 @@
                         <div class="flex items-start gap-3">
                             <input id="checklist-venue-availability" type="checkbox" disabled class="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-600">
                             <button type="button" data-checklist-target="checklist-venue-availability" class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
-                                Venue, schedule and equipment are complete
+                                Facility, schedule and equipment are complete
                             </button>
                         </div>
                         <div class="flex items-start gap-3">
@@ -898,11 +898,11 @@
     <div class="relative flex h-full flex-col bg-white">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
             <div>
-                <h2 id="venue-calendar-modal-title" class="text-lg font-semibold text-slate-900">Venue calendar</h2>
+                <h2 id="venue-calendar-modal-title" class="text-lg font-semibold text-slate-900">Facility calendar</h2>
                 <p id="venue-calendar-selection-status" class="mt-1 text-sm text-slate-600" aria-live="polite">Select a start date, then an end date. The end date is inclusive.</p>
             </div>
             <div class="flex items-center gap-2">
-                <button type="button" data-close-venue-calendar class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100" aria-label="Close venue calendar">Cancel</button>
+                <button type="button" data-close-venue-calendar class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100" aria-label="Close facility calendar">Cancel</button>
                 <button type="button" data-apply-venue-calendar-dates disabled class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">Use dates</button>
             </div>
         </div>
@@ -1099,7 +1099,7 @@
                 card.querySelector('[data-capacity-exception-toggle]')?.classList.toggle('hidden', exceptionOpen);
                 if (reason) reason.required = exceptionOpen && checkbox.checked;
                 if (block && overCapacity) {
-                    block.textContent = `Capacity ${capacity} — below the ${count} participants at this venue. Lower the number if your group is split across venues, or choose another venue.`;
+                    block.textContent = `Capacity ${capacity} — below the ${count} participants at this facility. Lower the number if your group is split across facilities, or choose another facility.`;
                 }
                 if (!overCapacity && card.dataset.exceptionOpen === '1') {
                     delete card.dataset.exceptionOpen; // fits again: no exception needed
@@ -1362,7 +1362,7 @@
         form.querySelectorAll('[data-open-venue-calendar]').forEach((button) => {
             button.addEventListener('click', () => {
                 if (!venueCalendarModal || !venueCalendarFrame) return;
-                const venueName = button.dataset.venueName || 'Venue';
+                const venueName = button.dataset.venueName || 'Facility';
                 venueCalendarModal.dataset.venueName = venueName;
                 selectedCalendarRange = null;
                 pendingCalendarRange = null;
@@ -1460,7 +1460,7 @@
                 pendingCalendarRange = null;
                 pendingCalendarVenue = '';
                 if (applyVenueCalendarDates) applyVenueCalendarDates.disabled = false;
-                venueCalendarSelectionStatus.textContent = 'Could not find the schedule fields for this venue.';
+                venueCalendarSelectionStatus.textContent = 'Could not find the schedule fields for this facility.';
                 return;
             }
 
@@ -1558,14 +1558,14 @@
             if (summaryDetails.activity) summaryDetails.activity.textContent = activityInput?.value.trim() || 'Not specified';
             if (summaryDetails.venue) summaryDetails.venue.textContent = venueText;
             if (summaryDetails.date) summaryDetails.date.textContent = scheduleSummary.length ? scheduleSummary.join(' | ') : 'Not selected';
-            if (summaryDetails.time) summaryDetails.time.textContent = 'Schedules are specified separately for each selected venue.';
+            if (summaryDetails.time) summaryDetails.time.textContent = 'Schedules are specified separately for each selected facility.';
 
             const selectedEquipment = [...form.querySelectorAll('.equipment-row')].filter((row) => {
                 const checkbox = row.querySelector('.equipment-checkbox');
                 return checkbox && checkbox.checked;
             }).map((row) => {
                 const name = row.dataset.name || 'Equipment';
-                const venue = row.dataset.venue || 'Venue';
+                const venue = row.dataset.venue || 'Facility';
                 const qtyInput = row.querySelector('input[type="number"]');
                 const qty = qtyInput?.value || 'Enter quantity';
                 return `${venue}: ${name} × ${qty}`;
@@ -1595,7 +1595,7 @@
                         if (line.provided) {
                             const badge = document.createElement('span');
                             badge.className = 'ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-700';
-                            badge.textContent = 'Provided with venue';
+                            badge.textContent = 'Provided with facility';
                             li.appendChild(badge);
                         }
                         return li;
@@ -1635,8 +1635,8 @@
         };
         const venueStatusDetail = (result) => {
             const status = venueStatusOf(result);
-            if (status === 'unavailable') return `${result.message || 'It is not available for this schedule.'} Choose another date, time or venue.`;
-            if (status === 'pending_conflict') return result.pending_notice || 'Another request for the same venue and time is waiting for review. You can still submit; the Supply Office will confirm only one of them.';
+            if (status === 'unavailable') return `${result.message || 'It is not available for this schedule.'} Choose another date, time or facility.`;
+            if (status === 'pending_conflict') return result.pending_notice || 'Another request for the same facility and time is waiting for review. You can still submit; the Supply Office will confirm only one of them.';
             return 'No other booking or pending request at this time. Waiting for Supply Office confirmation.';
         };
 
@@ -1691,7 +1691,7 @@
             if (!preparedSchedules.length) {
                 venueAvailabilitySequence += 1;
                 venueAvailabilityState = null;
-                renderVenueAvailability(null, 'Select a venue and enter its schedule to check availability.');
+                renderVenueAvailability(null, 'Select a facility and enter its schedule to check availability.');
                 updateChecklistState();
                 return;
             }
@@ -1709,7 +1709,7 @@
                         status.className = 'venue-availability mt-3 text-xs text-slate-500';
                     }
                 });
-                renderVenueAvailability(null, 'Enter dates and times for each selected venue.');
+                renderVenueAvailability(null, 'Enter dates and times for each selected facility.');
                 updateChecklistState();
                 return;
             }
@@ -1721,7 +1721,7 @@
                     status.className = 'venue-availability mt-3 text-xs text-slate-500';
                 }
             });
-            renderVenueAvailability(null, 'Checking selected venue schedules…');
+            renderVenueAvailability(null, 'Checking selected facility schedules…');
             updateChecklistState();
             venueAvailabilityTimer = window.setTimeout(async () => {
                 try {
@@ -1758,10 +1758,10 @@
                     renderVenueAvailability(
                         unavailableCount === 0,
                         unavailableCount > 0
-                            ? 'One or more selected venues are unavailable for their schedule. Choose another date, time or venue before submitting.'
+                            ? 'One or more selected facilities are unavailable for their schedule. Choose another date, time or facility before submitting.'
                             : (pendingCount > 0
-                                ? `${pendingCount === 1 ? 'One selected venue has' : `${pendingCount} selected venues have`} a pending schedule conflict. You can still submit; the Supply Office will confirm only one of the competing requests. All selected venues are waiting for Supply Office confirmation.`
-                                : 'All selected venues are available for their schedules. They are waiting for Supply Office confirmation.'),
+                                ? `${pendingCount === 1 ? 'One selected facility has' : `${pendingCount} selected facilities have`} a pending schedule conflict. You can still submit; the Supply Office will confirm only one of the competing requests. All selected facilities are waiting for Supply Office confirmation.`
+                                : 'All selected facilities are available for their schedules. They are waiting for Supply Office confirmation.'),
                         results,
                         unavailableCount > 0 ? 'red' : (pendingCount > 0 ? 'amber' : 'green'),
                     );

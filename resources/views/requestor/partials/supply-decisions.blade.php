@@ -21,7 +21,7 @@
                     {{ $conflict->venue_name }}.
                 </p>
             @endforeach
-            <p class="mt-2 text-xs">Decide which reservation is better suited to the venue. Adjust this one below, or open the other reservation and adjust it there. Nothing changes automatically.</p>
+            <p class="mt-2 text-xs">Decide which reservation is better suited to the facility. Adjust this one below, or open the other reservation and adjust it there. Nothing changes automatically.</p>
         </div>
     @endif
 
@@ -47,12 +47,12 @@
 
     @if($d['alternative_venues'] !== [])
         <details class="rounded-2xl border border-sky-200 bg-white p-4" @if(old('decision') === 'alternative_venue') open @endif>
-            <summary class="cursor-pointer text-sm font-semibold text-sky-900">Assign Alternative Venue</summary>
-            <p class="mt-1 text-xs text-slate-600">{{ $d['venue_concern'] }} These venues are free for the same schedule and fit the participants.</p>
-            <form method="POST" action="{{ route('request.supply.decision', $request->id) }}" class="mt-3 space-y-3" data-swal-confirm data-swal-title="Assign this venue?" data-swal-text="The requestor and custodians will be notified." data-swal-confirm-text="Assign venue">
+            <summary class="cursor-pointer text-sm font-semibold text-sky-900">Assign Alternative Facility</summary>
+            <p class="mt-1 text-xs text-slate-600">{{ $d['venue_concern'] }} These facilities are free for the same schedule and fit the participants.</p>
+            <form method="POST" action="{{ route('request.supply.decision', $request->id) }}" class="mt-3 space-y-3" data-swal-confirm data-swal-title="Assign this facility?" data-swal-text="The requestor and custodians will be notified." data-swal-confirm-text="Assign facility">
                 @csrf
                 <input type="hidden" name="decision" value="alternative_venue">
-                <label class="{{ $label }}">Alternative venue
+                <label class="{{ $label }}">Alternative facility
                     <select name="venue" required class="{{ $field }}">
                         @foreach($d['alternative_venues'] as $venueOption)
                             <option value="{{ $venueOption }}" @selected(old('venue') === $venueOption)>{{ $venueOption }}</option>
@@ -65,7 +65,7 @@
                 <label class="{{ $label }}">Explanation for the requestor
                     <textarea name="explanation" rows="2" required minlength="10" maxlength="2000" class="{{ $field }}">{{ old('decision') === 'alternative_venue' ? old('explanation') : '' }}</textarea>
                 </label>
-                <button type="submit" class="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">Assign Venue</button>
+                <button type="submit" class="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">Assign Facility</button>
             </form>
         </details>
     @endif
@@ -73,7 +73,7 @@
     @if($d['conflicts']->isNotEmpty() && $d['schedules'] !== [])
         <details class="rounded-2xl border border-amber-200 bg-white p-4" @if(old('decision') === 'reschedule') open @endif>
             <summary class="cursor-pointer text-sm font-semibold text-amber-900">Reschedule</summary>
-            <p class="mt-1 text-xs text-slate-600">Free dates for the same venue and times.</p>
+            <p class="mt-1 text-xs text-slate-600">Free dates for the same facility and times.</p>
             <form method="POST" action="{{ route('request.supply.decision', $request->id) }}" class="mt-3 space-y-3" data-swal-confirm data-swal-title="Move the reservation to this date?" data-swal-text="The requestor and custodians will be notified." data-swal-confirm-text="Reschedule">
                 @csrf
                 <input type="hidden" name="decision" value="reschedule">

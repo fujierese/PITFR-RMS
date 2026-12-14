@@ -17,7 +17,7 @@ use App\Models\Venue;
  */
 final class CustodialEndorsements
 {
-    public const VENUE = 'Venue Custodian';
+    public const VENUE = 'Facility Custodian';
     public const EQUIPMENT = 'Equipment Custodian';
 
     /**
@@ -55,7 +55,7 @@ final class CustodialEndorsements
         $ids = array_values(array_unique(array_merge(...array_map(fn ($row) => $row['custodian_ids'], $rows ?: [['custodian_ids' => []]]))));
         $users = $ids !== [] ? User::query()->whereIn('id', $ids)->get()->keyBy('id') : collect();
         foreach ($rows as $row) {
-            $label = $row['item'] . ($row['source'] === 'venue' ? ' (provided with venue)' : '');
+            $label = $row['item'] . ($row['source'] === 'venue' ? ' (provided with facility)' : '');
             if ($row['custodian_ids'] === []) {
                 $add(null, self::EQUIPMENT, $label, 'unassigned', 'The Supply Office must assign an Equipment Custodian.');
                 continue;
@@ -109,7 +109,7 @@ final class CustodialEndorsements
                 $rows[] = [
                     'user_id' => $group['user_id'],
                     'name' => $group['name'],
-                    'resource_type' => $role === self::VENUE ? 'Venue custodian' : 'Equipment custodian',
+                    'resource_type' => $role === self::VENUE ? 'Facility custodian' : 'Equipment custodian',
                     'status' => $status,
                 ];
             }

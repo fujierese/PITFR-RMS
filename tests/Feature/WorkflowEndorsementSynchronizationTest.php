@@ -84,7 +84,7 @@ class WorkflowEndorsementSynchronizationTest extends TestCase
         // Lights, Amplifier and Non-Wireless Microphones are assigned to Rogelio but not in this reservation.
         $group = collect(CustodialEndorsements::groups($request))->firstWhere('user_id', $this->rogelio->id);
         $this->assertEqualsCanonicalizing(
-            ['Sound System (provided with venue)', 'Wireless Microphones'],
+            ['Sound System (provided with facility)', 'Wireless Microphones'],
             array_column($group['roles'][CustodialEndorsements::EQUIPMENT], 'label')
         );
     }
@@ -141,8 +141,8 @@ class WorkflowEndorsementSynchronizationTest extends TestCase
         $html = $page->getContent();
         $this->assertSame(1, substr_count($html, 'data-endorsement-custodian="' . $arlene->id . '"'));
         $this->assertSame(1, substr_count($html, 'data-endorsement-custodian="' . $this->rogelio->id . '"'));
-        $page->assertSee('Venue: Balay Alumni')
-            ->assertSee('Sound System (provided with venue)')
+        $page->assertSee('Facility: Balay Alumni')
+            ->assertSee('Sound System (provided with facility)')
             ->assertSee('data-step="equipment" data-step-status="pending"', false);
 
         $request->update(['equipment_custodian_statuses' => [(string) $arlene->id => 'approved', (string) $this->rogelio->id => 'approved']]);
@@ -259,7 +259,7 @@ class WorkflowEndorsementSynchronizationTest extends TestCase
         $this->assertNotContains(false, $order);
         $sorted = $order;
         sort($sorted);
-        $this->assertSame($sorted, $order, 'Submitted → IGP Verification → Venue → Supply Office → Equipment → IGP Coordination → Final Approval');
+        $this->assertSame($sorted, $order, 'Submitted → IGP Verification → Facility → Supply Office → Equipment → IGP Coordination → Final Approval');
         $this->assertStringContainsString('data-step="igp_review" data-step-status="approved"', $html);
         $this->assertStringContainsString('data-step="igp_coordination" data-step-status="pending"', $html);
     }

@@ -96,7 +96,7 @@ class AvailabilityService
                         $excludeRequestId
                     );
                     if (!$availability['available']) {
-                        return $availability['message'] ?? 'Venue booking conflict detected.';
+                        return $availability['message'] ?? 'Facility booking conflict detected.';
                     }
                 }
             }
@@ -223,7 +223,7 @@ class AvailabilityService
             })
             ->first();
         if ($inactiveVenue) {
-            return "{$inactiveVenue->name} is no longer available for booking. Choose another venue.";
+            return "{$inactiveVenue->name} is no longer available for booking. Choose another facility.";
         }
 
         $equipmentNames = array_keys($facilityRequest->getEquipmentQuantities());
@@ -268,7 +268,7 @@ class AvailabilityService
         $canonicalVenueName = collect($facilityRequest->getVenueNames())
             ->first(fn (string $name): bool => mb_strtolower(trim($name)) === mb_strtolower(trim($venueName)));
         if ($canonicalVenueName === null) {
-            return ['conflict' => 'The selected venue is not part of this request.', 'warning' => null];
+            return ['conflict' => 'The selected facility is not part of this request.', 'warning' => null];
         }
         $venue = \App\Models\Venue::query()->whereRaw('LOWER(name) = ?', [mb_strtolower($canonicalVenueName)])->first();
         if ($venue && ! $venue->is_active) {
@@ -281,7 +281,7 @@ class AvailabilityService
             if (! $availability['available']) {
                 $when = $range['start']->format('M j, Y g:i A') . '–' . $range['end']->format($range['start']->isSameDay($range['end']) ? 'g:i A' : 'M j, Y g:i A');
 
-                return ['conflict' => trim(($availability['message'] ?? 'The venue is not available.')) . ' (' . $when . ')', 'warning' => null];
+                return ['conflict' => trim(($availability['message'] ?? 'The facility is not available.')) . ' (' . $when . ')', 'warning' => null];
             }
         }
 
@@ -324,7 +324,7 @@ class AvailabilityService
             ->first(fn (string $name): bool => mb_strtolower(trim($name)) === mb_strtolower(trim($venueName)));
 
         if ($canonicalVenueName === null) {
-            return 'The selected venue is not part of the proposed schedule.';
+            return 'The selected facility is not part of the proposed schedule.';
         }
 
         $range = FacilityRequest::normalizeScheduleRange(
@@ -352,7 +352,7 @@ class AvailabilityService
         // overlaps: see pendingOverlapWarning(); they never block one another.
         $availability = $this->checkVenueAvailability($venueName, $requestedStart, $requestedEnd, $excludeRequestId);
 
-        return $availability['available'] ? null : ($availability['message'] ?? 'The proposed venue schedule is unavailable.');
+        return $availability['available'] ? null : ($availability['message'] ?? 'The proposed facility schedule is unavailable.');
     }
 
     /**
@@ -586,7 +586,7 @@ class AvailabilityService
         $capacity = $this->getVenueCapacity($venueName);
 
         if ($venueRecord && (! $venueRecord->is_active || ($venueRecord->capacity !== null && $venueRecord->capacity <= 0))) {
-            return ['available' => false, 'message' => 'The selected venue is unavailable.', 'capacity' => $venueRecord->capacity];
+            return ['available' => false, 'message' => 'The selected facility is unavailable.', 'capacity' => $venueRecord->capacity];
         }
 
         $holdsEnabled = \Illuminate\Support\Facades\Schema::hasColumn('facility_requests', 'outsider_hold_until');
@@ -722,15 +722,15 @@ class AvailabilityService
     private function buildVenueMessage(bool $conflicts, bool $maintenance, bool $holiday): ?string
     {
         if ($conflicts) {
-            return 'The selected venue conflicts with an existing reservation.';
+            return 'The selected facility conflicts with an existing reservation.';
         }
 
         if ($maintenance) {
-            return 'The selected venue is under maintenance for the requested period.';
+            return 'The selected facility is under maintenance for the requested period.';
         }
 
         if ($holiday) {
-            return 'The selected venue is unavailable on the requested holiday.';
+            return 'The selected facility is unavailable on the requested holiday.';
         }
 
         return null;

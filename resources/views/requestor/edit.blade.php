@@ -16,7 +16,7 @@
                 <h1 class="mt-1 text-xl font-semibold text-slate-900 sm:text-2xl">{{ $isNeedsReschedule ? 'Reschedule Request' : 'Edit Request' }}</h1>
                 <p class="mt-2 text-sm text-slate-600">
                     {{ $isNeedsReschedule
-                        ? 'Choose another venue, date or time. Saving sends the request back for venue review.'
+                        ? 'Choose another facility, date or time. Saving sends the request back for facility review.'
                         : 'Change any details below. Saving sends the request back for review from the start.' }}
                 </p>
             </div>
@@ -26,7 +26,7 @@
             <li>The control number, date requested and your account details (name, college, department, position) cannot be changed here.</li>
             <li>Documents you already uploaded are kept unless you upload a replacement.</li>
             @if($request->status === 'needs_reschedule')
-                <li>After a priority transfer only the venue and schedule can change; the activity name and department stay as they are.</li>
+                <li>After a priority transfer only the facility and schedule can change; the activity name and department stay as they are.</li>
             @endif
         </ul>
         @php
@@ -35,7 +35,7 @@
                 ->filter(fn ($name) => \App\Models\FacilityRequest::matchVenueOption($name, $venueOptions ?? []) === null);
         @endphp
         @foreach($unbookableVenues as $unbookableVenue)
-            <p class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">You asked for {{ $unbookableVenue }}, which can no longer be booked. Choose another venue.</p>
+            <p class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">You asked for {{ $unbookableVenue }}, which can no longer be booked. Choose another facility.</p>
         @endforeach
         @error('form_version')
             <div class="mt-4 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">{{ $message }}</div>

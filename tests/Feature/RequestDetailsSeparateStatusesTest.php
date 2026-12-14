@@ -132,7 +132,7 @@ class RequestDetailsSeparateStatusesTest extends TestCase
             ->assertSee('data-capacity-status', false)
             ->assertSee('Capacity Exception</h2>', false)
             ->assertDontSee('Capacity Exception Requested')
-            ->assertDontSee('Awaiting Venue Custodian Decision')
+            ->assertDontSee('Awaiting Facility Custodian Decision')
             ->assertSee('Registered capacity:')
             ->assertSee('Approved additional capacity:')
             ->assertSee('Gym Custodian')
@@ -150,7 +150,7 @@ class RequestDetailsSeparateStatusesTest extends TestCase
         ]);
 
         $this->actingAs($this->requester)->get(route('request.show', $request))->assertOk()
-            ->assertSee('Awaiting Venue Custodian Decision')
+            ->assertSee('Awaiting Facility Custodian Decision')
             ->assertDontSee('Decided by:')
             ->assertDontSee('Approved additional capacity:');
     }
@@ -181,7 +181,7 @@ class RequestDetailsSeparateStatusesTest extends TestCase
     public function test_activity_history_uses_the_standard_labels(): void
     {
         $this->assertSame('Request Submitted', ActivityStatus::title('submitted'));
-        $this->assertSame('Venue Availability Verified', ActivityStatus::title('custodian_endorsed', 'Venue Gymnasium is available.'));
+        $this->assertSame('Facility Availability Verified', ActivityStatus::title('custodian_endorsed', 'Facility Gymnasium is available.'));
         $this->assertSame('Equipment Request Endorsed', ActivityStatus::title('custodian_endorsed', 'Equipment: Projector × 1'));
         $this->assertSame('Reservation Availability Verified', ActivityStatus::title('availability_confirmed'));
         $this->assertSame('Capacity Exception Approved', ActivityStatus::title('capacity_exception_approved'));

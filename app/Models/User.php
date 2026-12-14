@@ -547,7 +547,7 @@ class User extends Authenticatable implements CanResetPassword
             'faculty'             => 'Faculty',
             'outsider'            => 'Outsider',
             'custodian'           => 'Custodian',
-            'custodian-venue'     => 'Venue Custodian',
+            'custodian-venue'     => 'Facility Custodian',
             'custodian-equipment' => 'Equipment Custodian',
             'facility_admin',
             'admin',

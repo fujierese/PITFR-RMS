@@ -190,7 +190,7 @@ class RequestorSearchBackendTest extends TestCase
             ->assertSee('Covered Court')
             ->assertSee('Chairs')
             // UI cleanup: the list shows a short status line; custodian names are on the request page.
-            ->assertSee('Awaiting venue')
+            ->assertSee('Awaiting facility')
             ->assertDontSee('Sound System ×1');
     }
 
@@ -225,10 +225,10 @@ class RequestorSearchBackendTest extends TestCase
             ->assertSee('Cancelled')
             ->assertSee('Current stage: Cancelled')
             ->assertSee('the approval workflow has ended')
-            ->assertDontSee('Current stage: Venue Review')
+            ->assertDontSee('Current stage: Facility Review')
             ->assertSee('Reservation cancelled')
             ->assertSee('No further approval is required.')
-            ->assertDontSee('Pending Venue Custodian Approval');
+            ->assertDontSee('Pending Facility Custodian Approval');
     }
 
     public function test_migration_reconciles_stored_status_for_requests_with_cancellation_history(): void

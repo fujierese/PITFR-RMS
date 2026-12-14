@@ -164,7 +164,7 @@ class AdminAuditLogsTest extends TestCase
 
         $this->view('components.dashboard-sidebar', ['user' => $venueCustodian])
             ->assertSee('Juan Dela Cruz')
-            ->assertSee('Main Auditorium — Venue Custodian');
+            ->assertSee('Main Auditorium — Facility Custodian');
 
         $equipmentCustodian = User::factory()->create([
             'role' => 'custodian-equipment',
@@ -205,7 +205,7 @@ class AdminAuditLogsTest extends TestCase
             ->assertSee('Reports')
             ->assertSee('Settings')
             ->assertDontSee('Users')
-            ->assertDontSee('Venue Management')
+            ->assertDontSee('Facility Management')
             ->assertDontSee('Equipment Management')
             ->assertDontSee('Audit Logs')
             ->assertDontSee(route('supply-office.users'))

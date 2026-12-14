@@ -16,13 +16,13 @@
         <ul class="mt-2 list-disc space-y-1 pl-5">
             <li>your name, email address and contact number;</li>
             <li>your account type (student, faculty, staff or outsider), and your college, department, office or organization;</li>
-            <li>reservation details: the activity, its purpose, schedule, venues, equipment and expected participants;</li>
+            <li>reservation details: the activity, its purpose, schedule, facilities, equipment and expected participants;</li>
             <li>supporting documents and the e-signature you upload with a request;</li>
             <li>an identification document submitted to verify your account;</li>
             <li>the decisions, remarks and notifications connected with your requests.</li>
         </ul>
         <p class="mt-3"><strong class="text-slate-900">How it is collected:</strong> from what you enter when you register, submit or update a request, and from the actions that reviewers record on your request.</p>
-        <p class="mt-2"><strong class="text-slate-900">How it is used and stored:</strong> it is stored in the PITFR system and used only for the purposes listed in section B. It is visible only to the people whose role requires it: you see your own requests, custodians see requests for the venues or equipment assigned to them, and the Supply Office reviews and decides on requests. The public calendar shows schedules only, never contact details.</p>
+        <p class="mt-2"><strong class="text-slate-900">How it is used and stored:</strong> it is stored in the PITFR system and used only for the purposes listed in section B. It is visible only to the people whose role requires it: you see your own requests, custodians see requests for the facilities or equipment assigned to them, and the Supply Office reviews and decides on requests. The public calendar shows schedules only, never contact details.</p>
         <p class="mt-2"><strong class="text-slate-900">Identification documents:</strong> an uploaded ID is stored privately, can be opened only by authorized Supply Office staff, and is deleted once it has been reviewed. Only the ID type, the review result, the reviewer and the date are kept.</p>
         <p class="mt-3 rounded-xl bg-emerald-50 p-3 text-emerald-900">Personal information in PITFR is handled in accordance with Republic Act No. 10173, the Data Privacy Act of 2012, and the applicable policies of Palompon Institute of Technology.</p>
     </section>
@@ -33,7 +33,7 @@
         <ul class="mt-2 list-disc space-y-1 pl-5">
             <li><strong class="text-slate-900">User account management and authentication:</strong> creating, verifying and securing your account and signing you in.</li>
             <li><strong class="text-slate-900">Reservation submission and processing:</strong> receiving your request and the documents that support it.</li>
-            <li><strong class="text-slate-900">Venue and equipment scheduling:</strong> checking availability and preventing double bookings.</li>
+            <li><strong class="text-slate-900">Facility and equipment scheduling:</strong> checking availability and preventing double bookings.</li>
             <li><strong class="text-slate-900">Reservation approval and coordination:</strong> routing the request to the custodians, coordinating offices and the Supply Office that review it.</li>
             <li><strong class="text-slate-900">Notifications and transaction records:</strong> sending you status updates and keeping a history of each request and the decisions made on it.</li>
         </ul>

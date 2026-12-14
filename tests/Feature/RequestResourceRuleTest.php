@@ -131,7 +131,7 @@ class RequestResourceRuleTest extends TestCase
                 'equipment' => ['Sound System'],
                 'equipment_quantities' => ['Sound System' => 1],
             ])
-            ->assertSessionHasErrors(['venue' => 'Choose a venue. Every request needs at least one venue; equipment is requested together with a venue.']);
+            ->assertSessionHasErrors(['venue' => 'Choose a facility. Every request needs at least one facility; equipment is requested together with a facility.']);
         $this->assertSame(0, FacilityRequest::count());
     }
 

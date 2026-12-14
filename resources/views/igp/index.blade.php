@@ -9,9 +9,9 @@
     $actionLabel = ['new' => 'Review and forward', 'approved' => 'Inform outsider', 'ongoing' => 'Coordinate'];
 @endphp
 <div class="mx-auto max-w-7xl space-y-6">
-    <x-page-header eyebrow="IGP · Reservation Management" title="Reservation Requests" description="Review reservation inquiries submitted for external clients and coordinate with the Supply Office regarding venue availability. The Supply Office makes every reservation decision; payment is arranged outside PITFR." />
+    <x-page-header eyebrow="IGP · Reservation Management" title="Reservation Requests" description="Review reservation inquiries submitted for external clients and coordinate with the Supply Office regarding facility availability. The Supply Office makes every reservation decision; payment is arranged outside PITFR." />
 
-    <x-search-filter-bar :action="route('igp.index')" :search="$search ?? ''" :hidden="$section !== '' ? ['section' => $section] : []" placeholder="Search control number, activity, client, organization, venue or date" />
+    <x-search-filter-bar :action="route('igp.index')" :search="$search ?? ''" :hidden="$section !== '' ? ['section' => $section] : []" placeholder="Search control number, activity, client, organization, facility or date" />
     @if(($search ?? '') !== '')
         <p class="text-sm text-slate-600" aria-live="polite">Showing inquiries matching “{{ $search }}”. <a href="{{ route('igp.index', $section !== '' ? ['section' => $section] : []) }}" class="font-semibold text-emerald-700 hover:underline">Show all</a></p>
     @endif
@@ -47,7 +47,7 @@
                 {{-- Forwarded inquiries: visible for progress only, no IGP action and not counted. --}}
                 <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-igp-in-review>
                     <h3 class="text-sm font-semibold text-slate-800">Forwarded for review ({{ $groups['in_review']->count() }})</h3>
-                    <p class="mt-0.5 text-xs text-slate-500">With the venue custodian or the Supply Office. No action is needed from IGP; you are notified when the Supply Office decides.</p>
+                    <p class="mt-0.5 text-xs text-slate-500">With the facility custodian or the Supply Office. No action is needed from IGP; you are notified when the Supply Office decides.</p>
                     @foreach($groups['in_review'] as $inquiry)
                         @include('igp.partials.inquiry-row', ['inquiry' => $inquiry, 'button' => 'View progress'])
                     @endforeach

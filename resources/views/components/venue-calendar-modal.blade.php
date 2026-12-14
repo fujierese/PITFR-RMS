@@ -25,14 +25,14 @@
     <div class="flex h-full min-h-0 flex-col">
         <header class="flex shrink-0 items-center justify-between gap-4 border-b border-slate-200 px-4 py-3 sm:px-5">
             <div class="min-w-0">
-                <h2 id="staff-venue-calendar-modal-title" class="truncate text-base font-semibold text-slate-900">Venue availability calendar</h2>
-                <p id="staff-venue-calendar-description" class="mt-0.5 text-xs text-slate-500">Review venue bookings and availability before submitting or updating your reservation.</p>
+                <h2 id="staff-venue-calendar-modal-title" class="truncate text-base font-semibold text-slate-900">Facility availability calendar</h2>
+                <p id="staff-venue-calendar-description" class="mt-0.5 text-xs text-slate-500">Review facility bookings and availability before submitting or updating your reservation.</p>
             </div>
-            <button type="button" data-venue-calendar-close aria-label="Close venue calendar" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
+            <button type="button" data-venue-calendar-close aria-label="Close facility calendar" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
                 &times;
             </button>
         </header>
-        <iframe id="staff-venue-calendar-modal-frame" title="Venue availability calendar" src="about:blank" class="min-h-0 w-full flex-1 border-0 bg-slate-50"></iframe>
+        <iframe id="staff-venue-calendar-modal-frame" title="Facility availability calendar" src="about:blank" class="min-h-0 w-full flex-1 border-0 bg-slate-50"></iframe>
     </div>
 </dialog>
 
@@ -80,10 +80,10 @@
                 if (element.dataset.availabilitySummary !== group) return;
 
                 element.textContent = !complete
-                    ? 'Check the calendar for each requested venue to validate its schedule.'
+                    ? 'Check the calendar for each requested facility to validate its schedule.'
                     : (hasConflict
                         ? 'Something conflicts with the requested date or time. Review the calendar and suggest a different schedule.'
-                        : 'We checked all requested venue schedules. We’ll check again before you confirm.');
+                        : 'We checked all requested facility schedules. We’ll check again before you confirm.');
                 element.classList.remove('hidden', 'text-amber-800', 'text-emerald-800');
                 if (complete) element.classList.add(hasConflict ? 'text-amber-800' : 'text-emerald-800');
             });
@@ -201,8 +201,8 @@
             const trigger = event.target.closest('[data-venue-calendar-open]');
             if (trigger) {
                 lastFocusedElement = trigger;
-                title.textContent = trigger.dataset.venueCalendarTitle || 'Venue availability calendar';
-                description.textContent = trigger.dataset.venueCalendarDescription || 'Review venue bookings and availability before submitting or updating your reservation.';
+                title.textContent = trigger.dataset.venueCalendarTitle || 'Facility availability calendar';
+                description.textContent = trigger.dataset.venueCalendarDescription || 'Review facility bookings and availability before submitting or updating your reservation.';
                 frame.title = title.textContent;
                 if (pendingFrameLoadHandler) {
                     frame.removeEventListener('load', pendingFrameLoadHandler);

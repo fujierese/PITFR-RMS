@@ -14,7 +14,7 @@ final class ResourceAudit
     public static function statusChanged(string $kind, string $name, bool $enabled): void
     {
         $actor = auth()->user();
-        $label = $kind === 'venue' ? 'Venue' : 'Equipment';
+        $label = $kind === 'venue' ? 'Facility' : 'Equipment';
 
         try {
             AuditLog::create([

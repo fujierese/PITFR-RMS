@@ -24,7 +24,7 @@
 
     <div class="grid gap-4 md:grid-cols-3">
         <div class="rounded-3xl border border-emerald-100 bg-white p-5 shadow-sm ring-1 ring-emerald-50">
-            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Venues</p>
+            <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Facilities</p>
             <p class="mt-3 text-3xl font-semibold text-slate-900">{{ $venuesCount }}</p>
         </div>
         <div class="rounded-3xl border border-emerald-100 bg-white p-5 shadow-sm ring-1 ring-emerald-50">
@@ -51,7 +51,7 @@
                     <p class="mt-1 text-sm leading-6 text-slate-700">Final approval is handled by the designated final approver. Supply Office staff handle availability checks.</p>
                 @else
                     <h2 id="supply-office-workflow-heading" class="text-sm font-semibold text-slate-950">Availability review</h2>
-                    <p class="mt-1 text-sm leading-6 text-slate-700">Confirm availability after the venue custodian, or mark the request unavailable if it conflicts.</p>
+                    <p class="mt-1 text-sm leading-6 text-slate-700">Confirm availability after the facility custodian, or mark the request unavailable if it conflicts.</p>
                 @endif
             </div>
         </div>
@@ -86,8 +86,8 @@
     <x-review-queue
         heading="Availability Review Required"
         :description="auth()->user()->isFinalApprover()
-            ? 'Review the venue availability verification and scheduling details before proceeding with the final reservation decision.'
-            : 'Review the venue availability verification and check the calendar for any scheduling conflicts before proceeding with the Supply Office review.'"
+            ? 'Review the facility availability verification and scheduling details before proceeding with the final reservation decision.'
+            : 'Review the facility availability verification and check the calendar for any scheduling conflicts before proceeding with the Supply Office review.'"
         :count="$availabilityReviewQueue->total()"
         class="mb-0 p-6 sm:p-6">
         @forelse($availabilityReviewQueue as $availabilityRequest)
@@ -122,7 +122,7 @@
                         @endif
                 <x-slot:actions>
                     <div data-availability-actions="{{ $availabilityGroup }}" class="hidden flex flex-wrap gap-2">
-                        <form method="POST" action="{{ route('supply-office.requests.availability-review') }}" data-availability-confirm="{{ $availabilityGroup }}" data-swal-confirm data-swal-title="Confirm venue and equipment availability?" data-swal-text="This request will move to equipment custodian review. The server will recheck conflicts before saving." data-swal-confirm-text="Yes, confirm availability" data-swal-confirm-color="#059669" class="flex flex-wrap items-center gap-2">
+                        <form method="POST" action="{{ route('supply-office.requests.availability-review') }}" data-availability-confirm="{{ $availabilityGroup }}" data-swal-confirm data-swal-title="Confirm facility and equipment availability?" data-swal-text="This request will move to equipment custodian review. The server will recheck conflicts before saving." data-swal-confirm-text="Yes, confirm availability" data-swal-confirm-color="#059669" class="flex flex-wrap items-center gap-2">
                             @csrf
                             <input type="hidden" name="id" value="{{ $availabilityRequest->id }}">
                             <input type="hidden" name="decision" value="available">
@@ -132,7 +132,7 @@
                                             <p class="mt-1 text-xs">IGP then informs the client of the payment and other requirements. The reservation is confirmed only after they are completed.</p>
                                             <label for="outsider_hold_until_{{ $availabilityRequest->id }}" class="mt-2 block text-xs font-semibold">Hold the schedule until (optional requirements deadline)</label>
                                             <input id="outsider_hold_until_{{ $availabilityRequest->id }}" type="date" name="outsider_hold_until" min="{{ now()->toDateString() }}" value="{{ old('outsider_hold_until') }}" class="mt-1 rounded-lg border border-sky-300 bg-white px-2 py-1 text-sm">
-                                            <p class="mt-1 text-xs">While held, internal requests cannot book this venue and time. Leave blank for no hold.</p>
+                                            <p class="mt-1 text-xs">While held, internal requests cannot book this facility and time. Leave blank for no hold.</p>
                                         </div>
                                     @endif
                             @if($availabilityRequest->is_emergency)
@@ -148,7 +148,7 @@
                             @endif
                             @if($availabilityRequest->capacityExceptionVenues() !== [] && ! $availabilityRequest->capacityExceptionResolved())
                                 {{-- Part 2: the venue custodian decides capacity exceptions. --}}
-                                <p class="max-w-64 text-xs font-medium text-amber-800">Capacity exception ({{ implode(', ', array_keys($availabilityRequest->capacityExceptionVenues())) }}) is waiting for the venue custodian.</p>
+                                <p class="max-w-64 text-xs font-medium text-amber-800">Capacity exception ({{ implode(', ', array_keys($availabilityRequest->capacityExceptionVenues())) }}) is waiting for the facility custodian.</p>
                             @endif
                             <button type="submit" class="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Confirm Availability & Send to Equipment Custodians</button>
                         </form>
@@ -156,7 +156,7 @@
                 </x-slot:actions>
             </x-review-queue-item>
         @empty
-            <p class="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">No requests are waiting for Supply Office availability confirmation. Requests appear here after their venue custodian confirms the venue.</p>
+            <p class="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">No requests are waiting for Supply Office availability confirmation. Requests appear here after their facility custodian confirms the facility.</p>
         @endforelse
         @if($availabilityReviewQueue->hasPages())
             <div class="mt-4">{{ $availabilityReviewQueue->links() }}</div>
@@ -166,8 +166,8 @@
     @if($venueRescheduleQueue->isNotEmpty())
         <section class="rounded-3xl border border-amber-200 bg-white p-6 shadow-sm" aria-labelledby="venue-reschedule-heading">
             <div class="mb-4">
-                <h2 id="venue-reschedule-heading" class="text-xl font-semibold text-slate-900">Venue Unavailable — Schedule Coordination Needed</h2>
-                <p class="mt-1 text-sm text-slate-600">The venue custodian could not confirm this slot. Suggest a new schedule from the request page.</p>
+                <h2 id="venue-reschedule-heading" class="text-xl font-semibold text-slate-900">Facility Unavailable — Schedule Coordination Needed</h2>
+                <p class="mt-1 text-sm text-slate-600">The facility custodian could not confirm this slot. Suggest a new schedule from the request page.</p>
             </div>
             <div class="space-y-3">
                 @foreach($venueRescheduleQueue as $venueIssue)
@@ -241,10 +241,10 @@
             class="mb-6"
             :action="route('supply-office.index')"
             :search="(string) $searchQuery"
-            placeholder="Search request number, activity, organization, venue, equipment..."
+            placeholder="Search request number, activity, organization, facility, equipment..."
             :filters="[
-                ['type' => 'select', 'name' => 'review', 'label' => 'Review status', 'value' => (string) request('review', ''), 'options' => ['' => 'Any review status', 'Venue review' => ['venue_pending' => 'Waiting for venue check', 'venue_approved' => 'Venue available', 'venue_reschedule' => 'Venue needs new schedule'], 'Supply Office decision' => ['supply_pending' => 'Waiting for Supply Office', 'supply_confirmed' => 'Availability confirmed', 'supply_unavailable' => 'Marked unavailable'], 'Equipment review' => ['equipment_pending' => 'Waiting for equipment review', 'equipment_approved' => 'Equipment approved', 'equipment_declined' => 'Equipment declined']]],
-                ['type' => 'text', 'name' => 'venue', 'label' => 'Venue', 'value' => (string) request('venue', ''), 'placeholder' => 'Venue'],
+                ['type' => 'select', 'name' => 'review', 'label' => 'Review status', 'value' => (string) request('review', ''), 'options' => ['' => 'Any review status', 'Venue review' => ['venue_pending' => 'Waiting for facility check', 'venue_approved' => 'Facility available', 'venue_reschedule' => 'Facility needs new schedule'], 'Supply Office decision' => ['supply_pending' => 'Waiting for Supply Office', 'supply_confirmed' => 'Availability confirmed', 'supply_unavailable' => 'Marked unavailable'], 'Equipment review' => ['equipment_pending' => 'Waiting for equipment review', 'equipment_approved' => 'Equipment approved', 'equipment_declined' => 'Equipment declined']]],
+                ['type' => 'text', 'name' => 'venue', 'label' => 'Facility', 'value' => (string) request('venue', ''), 'placeholder' => 'Facility'],
                 ['type' => 'text', 'name' => 'equipment', 'label' => 'Equipment', 'value' => (string) request('equipment', ''), 'placeholder' => 'Equipment'],
                 ['type' => 'text', 'name' => 'department', 'label' => 'Department', 'value' => (string) request('department', ''), 'placeholder' => 'Department'],
                 ['type' => 'select', 'name' => 'priority', 'label' => 'Priority', 'value' => (string) request('priority', ''), 'options' => ['' => 'All priorities', 'regular' => 'Regular', 'institutional' => 'Institutional']],
@@ -268,9 +268,9 @@
                         <tr>
                             <th class="px-4 py-3 font-medium">Control Number</th>
                             <th class="px-4 py-3 font-medium">Activity</th>
-                            <th class="px-4 py-3 font-medium">Venue</th>
+                            <th class="px-4 py-3 font-medium">Facility</th>
                             <th class="px-4 py-3 font-medium">Equipment</th>
-                            <th class="px-4 py-3 font-medium">Venue Schedules</th>
+                            <th class="px-4 py-3 font-medium">Facility Schedules</th>
                             <th class="px-4 py-3 font-medium">Status</th>
                             <th class="px-4 py-3 font-medium">Actions</th>
                         </tr>

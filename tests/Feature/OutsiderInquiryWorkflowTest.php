@@ -103,7 +103,7 @@ class OutsiderInquiryWorkflowTest extends TestCase
 
         // 2. IGP opens and forwards it; the venue custodian is notified.
         $this->actingAs($this->igp)->get(route('request.show', $inquiry->id))->assertOk()
-            ->assertSee('Forward to venue custodian')
+            ->assertSee('Forward to facility custodian')
             ->assertSee('09171112222');
         $this->assertSame('igp_review', $inquiry->fresh()->outsider_stage);
         $this->actingAs($this->igp)->post(route('igp.forward', $inquiry), ['igp_review_notes' => 'Details complete.'])->assertSessionHasNoErrors();

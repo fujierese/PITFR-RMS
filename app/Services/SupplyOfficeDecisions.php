@@ -34,8 +34,8 @@ use Illuminate\Support\Facades\Notification;
 class SupplyOfficeDecisions
 {
     public const DECLINE_REASONS = [
-        'venue_unavailable' => 'The venue is not available for this schedule',
-        'no_alternative' => 'No suitable alternative venue or schedule',
+        'venue_unavailable' => 'The facility is not available for this schedule',
+        'no_alternative' => 'No suitable alternative facility or schedule',
         'institutional_priority' => 'Needed for a higher-priority institutional activity',
         'requirements_not_met' => 'Requirements were not met',
         'policy' => 'Not allowed under the reservation policy',
@@ -64,13 +64,13 @@ class SupplyOfficeDecisions
     public function venueConcern(FacilityRequest $request): ?string
     {
         if ($this->openConflicts($request)->isNotEmpty()) {
-            return 'An approved urgent reservation needs the same venue and time.';
+            return 'An approved urgent reservation needs the same facility and time.';
         }
         if (! in_array($request->status, ['pending', 'approved'], true)) {
             return null;
         }
         if ($request->status === 'pending' && ($request->supply_office_review_status === 'unavailable' || $request->venue_status === 'needs_reschedule')) {
-            return 'The requested venue was marked unavailable for this schedule.';
+            return 'The requested facility was marked unavailable for this schedule.';
         }
         if ($message = $this->availability->inactiveResourceMessage($request)) {
             return $message;
@@ -92,7 +92,7 @@ class SupplyOfficeDecisions
     public function scheduleConcern(FacilityRequest $request): ?string
     {
         if ($this->openConflicts($request)->isNotEmpty()) {
-            return 'An approved urgent reservation needs the same venue and time.';
+            return 'An approved urgent reservation needs the same facility and time.';
         }
         if (! in_array($request->status, ['pending', 'approved'], true)) {
             return null;
@@ -107,7 +107,7 @@ class SupplyOfficeDecisions
             foreach ($request->getVenueScheduleRanges($venueName) as $range) {
                 $check = $request->status === 'pending'
                     ? $this->availability->checkVenueTimeRangeForReview($venueName, $range['start'], $range['end'], $request->id)
-                    : (($this->availability->checkVenueAvailability($venueName, $range['start'], $range['end'], $request->id)['available'] ?? true) ? null : 'Another approved reservation uses this venue and time.');
+                    : (($this->availability->checkVenueAvailability($venueName, $range['start'], $range['end'], $request->id)['available'] ?? true) ? null : 'Another approved reservation uses this facility and time.');
                 if ($check !== null) {
                     return $check;
                 }
@@ -128,7 +128,7 @@ class SupplyOfficeDecisions
             $reasons[] = 'The urgent request has no proposal or memorandum order attached.';
         }
         if ($request->hasPendingCapacityException()) {
-            $reasons[] = 'Expected participants exceed the venue capacity.';
+            $reasons[] = 'Expected participants exceed the facility capacity.';
         }
         if (\Illuminate\Support\Facades\Schema::hasTable('activity_proposal_versions')
             && method_exists($request, 'activityProposalDocumentStatus')
@@ -271,7 +271,7 @@ class SupplyOfficeDecisions
         // pending request overlapping an approved one). A normal reservation that passed
         // the venue check gets Approve (and Request Revision when something must be corrected).
         $hasConflict = $conflicts->isNotEmpty() || $pendingConflicts->isNotEmpty();
-        $venueConcern = $hasConflict ? ($conflicts->isNotEmpty() ? 'An approved urgent reservation needs the same venue and time.' : 'This request overlaps approved reservation ' . $pendingConflicts->pluck('control_number')->implode(', ') . '.') : null;
+        $venueConcern = $hasConflict ? ($conflicts->isNotEmpty() ? 'An approved urgent reservation needs the same facility and time.' : 'This request overlaps approved reservation ' . $pendingConflicts->pluck('control_number')->implode(', ') . '.') : null;
 
         return [
             'conflicts' => $conflicts,
@@ -346,12 +346,12 @@ class SupplyOfficeDecisions
             $created->push($conflict);
             $affected->addHistory(
                 'reservation_affected',
-                'An approved urgent institutional reservation needs ' . ($venue ?? 'this venue') . ' at this time. The Supply Office will decide how to adjust one of the reservations; nothing has been changed yet.',
+                'An approved urgent institutional reservation needs ' . ($venue ?? 'this facility') . ' at this time. The Supply Office will decide how to adjust one of the reservations; nothing has been changed yet.',
                 $admin->id
             );
             $urgent->addHistory(
                 'urgent_conflict_opened',
-                'Approved while overlapping reservation ' . $affected->control_number . ' at ' . ($venue ?? 'the same venue') . '. The Supply Office must resolve the conflict.',
+                'Approved while overlapping reservation ' . $affected->control_number . ' at ' . ($venue ?? 'the same facility') . '. The Supply Office must resolve the conflict.',
                 $admin->id
             );
             AuditLog::create([
@@ -384,10 +384,10 @@ class SupplyOfficeDecisions
                 $from = $this->conflictVenue($request) ?? ($request->getVenueNames()[0] ?? null);
                 $to = (string) ($input['venue'] ?? '');
                 if ($from === null || ! in_array($to, $this->alternativeVenues($request, $from), true)) {
-                    throw \Illuminate\Validation\ValidationException::withMessages(['venue' => 'That venue is not available or not suitable for this reservation. Choose one from the list.']);
+                    throw \Illuminate\Validation\ValidationException::withMessages(['venue' => 'That facility is not available or not suitable for this reservation. Choose one from the list.']);
                 }
                 $this->replaceVenue($request, $from, $to);
-                $summary = "Venue changed from {$from} to {$to}.";
+                $summary = "Facility changed from {$from} to {$to}.";
                 $history = 'alternative_venue_assigned';
             } elseif ($action === 'reschedule') {
                 $date = (string) ($input['start_date'] ?? '');

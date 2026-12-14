@@ -104,7 +104,7 @@ class RequestorController extends Controller
                 $lockedRequest->addHistory(
                     'revision_declined',
                     $isRequestor && $lockedRequest->status !== 'approved'
-                        ? $user->name . ' declined the suggested schedule and may edit the request for another venue or schedule.'
+                        ? $user->name . ' declined the suggested schedule and may edit the request for another facility or schedule.'
                         : $user->name . ' declined the suggested new schedule. The current reservation remains unchanged.',
                     $user->id,
                 );
@@ -123,7 +123,7 @@ class RequestorController extends Controller
 
             return redirect()->route('request.show', $facilityRequest)
                 ->with('success', $isRequestor && $facilityRequest->status !== 'approved'
-                    ? 'You declined the suggested schedule. Edit your request to choose another venue, date, or time; it will return to venue review.'
+                    ? 'You declined the suggested schedule. Edit your request to choose another facility, date, or time; it will return to facility review.'
                     : 'You declined the suggested schedule. The current reservation remains unchanged.');
         }
 
@@ -159,7 +159,7 @@ class RequestorController extends Controller
             $lockedRevision->save();
             $responseDetail = $user->name . ' accepted the suggested new schedule.';
             if ($user->isCustodianVenue()) {
-                $responseDetail .= ' Venue availability was rechecked against the suggested schedule.';
+                $responseDetail .= ' Facility availability was rechecked against the suggested schedule.';
             } elseif ($user->isCustodianEquipment()) {
                 $responseDetail .= ' Assigned equipment availability was rechecked for the suggested schedule.';
             }
@@ -405,7 +405,7 @@ class RequestorController extends Controller
                     $lockedRequest->recordApprovalSignature('venue', $venueApprover);
                     $lockedRequest->addHistory(
                         'custodian_endorsed',
-                        'Venue availability for the suggested schedule confirmed by ' . $venueApprover->name . '.',
+                        'Facility availability for the suggested schedule confirmed by ' . $venueApprover->name . '.',
                         $venueApprover->id,
                     );
                 }
@@ -1347,10 +1347,10 @@ class RequestorController extends Controller
         }
 
         $validated = $request->validate($rules, [
-            'venue.required' => 'Choose a venue. Every request needs at least one venue; equipment is requested together with a venue.',
-            'venue.min' => 'Choose a venue. Every request needs at least one venue; equipment is requested together with a venue.',
-            'venue.*.in' => 'Choose one of the listed venues. Venues that are no longer available cannot be requested.',
-            'other_venue.prohibited' => '"Others" is not a venue. Choose one of the listed venues.',
+            'venue.required' => 'Choose a facility. Every request needs at least one facility; equipment is requested together with a facility.',
+            'venue.min' => 'Choose a facility. Every request needs at least one facility; equipment is requested together with a facility.',
+            'venue.*.in' => 'Choose one of the listed facilities. Facilities that are no longer available cannot be requested.',
+            'other_venue.prohibited' => '"Others" is not a facility. Choose one of the listed facilities.',
         ] + EquipmentQuantity::messages('venue_equipment_quantities.*.*') + EquipmentQuantity::messages('equipment_quantities.*'));
 
         $venue = array_values(array_unique(array_map(
@@ -1557,7 +1557,7 @@ class RequestorController extends Controller
             $requestedIncompatible = array_intersect($normalizedItems, VenueEquipmentPolicy::getIncompatibleEquipment($venueName));
             if ($requestedIncompatible !== []) {
                 $incompatibleList = implode(', ', $requestedIncompatible);
-                return back()->withErrors(['equipment' => "{$venueName} does not support the following equipment: {$incompatibleList}. Please select a different venue or remove these items."])->withInput();
+                return back()->withErrors(['equipment' => "{$venueName} does not support the following equipment: {$incompatibleList}. Please select a different facility or remove these items."])->withInput();
             }
 
             $microphoneCount = count(array_intersect($normalizedItems, ['Wireless Microphones', 'Non-Wireless Microphones']));
@@ -1632,7 +1632,7 @@ class RequestorController extends Controller
             foreach (array_values($venue) as $venueName) {
                 $count = (int) ($request->input("venue_participants.{$venueName}") ?: $participants);
                 if ($count > $participants) {
-                    $capacityErrors["venue_participants.{$venueName}"] = "{$venueName}: participants at this venue cannot be more than the {$participants} expected in total.";
+                    $capacityErrors["venue_participants.{$venueName}"] = "{$venueName}: participants at this facility cannot be more than the {$participants} expected in total.";
                     continue;
                 }
                 $venueParticipants[$venueName] = $count;
@@ -1641,7 +1641,7 @@ class RequestorController extends Controller
                 if ($capacity !== null && $count > (int) $capacity) {
                     $reason = trim((string) $request->input("capacity_exceptions.{$venueName}", ''));
                     if ($reason === '') {
-                        $capacityErrors["venue_participants.{$venueName}"] = "{$venueName} holds {$capacity} people, fewer than the {$count} you entered. Lower the participants at this venue, choose another venue, or request a capacity exception with a reason.";
+                        $capacityErrors["venue_participants.{$venueName}"] = "{$venueName} holds {$capacity} people, fewer than the {$count} you entered. Lower the participants at this facility, choose another facility, or request a capacity exception with a reason.";
                         continue;
                     }
                     $capacityExceptions[$venueName] = $reason;
@@ -1655,7 +1655,7 @@ class RequestorController extends Controller
                     fn ($name, $reason) => "{$name} ({$venueParticipants[$name]} participants): {$reason}",
                     array_keys($capacityExceptions),
                     $capacityExceptions,
-                )) . '. The venue custodian will decide whether the venue can hold it.';
+                )) . '. The facility custodian will decide whether the facility can hold it.';
             }
         } elseif (!empty($venue)) {
             // ✅ CHECK VENUE CAPACITY
@@ -1691,7 +1691,7 @@ class RequestorController extends Controller
         }
 
         if ($isUrgentRequest) {
-            $notes = trim(($notes ? $notes . "\n" : '') . 'Urgent request submitted for administrative review; venue conflicts will be handled during approval.');
+            $notes = trim(($notes ? $notes . "\n" : '') . 'Urgent request submitted for administrative review; facility conflicts will be handled during approval.');
         }
  
         // Generate control number for this request (an edited request keeps its own)
@@ -2088,7 +2088,7 @@ class RequestorController extends Controller
                 ->get()
                 ->first(fn (FacilityRequest $candidate): bool => $this->availabilityService->getApprovedVenueConflicts($candidate)->contains('id', $request->id));
             if ($urgent) {
-                return "Urgent request {$urgent->control_number} needs this booking's venue and time.";
+                return "Urgent request {$urgent->control_number} needs this booking's facility and time.";
             }
         }
 

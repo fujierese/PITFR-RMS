@@ -38,7 +38,7 @@ class RequestStatusSummary
     public static function approvalStage(FacilityRequest $request): string
     {
         if ($request->venue_status !== 'approved') {
-            return 'Venue Verification';
+            return 'Facility Verification';
         }
         if ($request->supply_office_review_status !== 'confirmed' && $request->supply_office_review_status !== null) {
             return 'Supply Office Availability Verification';

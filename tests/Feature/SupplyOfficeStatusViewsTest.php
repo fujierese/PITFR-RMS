@@ -73,7 +73,7 @@ class SupplyOfficeStatusViewsTest extends TestCase
         $response->assertSee('Scheduling', false);
         $response->assertSee('Management', false);
         $response->assertSee('Monitoring', false);
-        $response->assertSee('Venue Management')
+        $response->assertSee('Facility Management')
             ->assertSee(route('supply-office.venues.index'))
             ->assertSee('Equipment Management')
             ->assertSee(route('supply-office.equipment.index'))
@@ -87,8 +87,8 @@ class SupplyOfficeStatusViewsTest extends TestCase
             ->get(route('supply-office.venues.index'))
             ->assertOk()
             ->assertViewIs('supply-office.venue-management')
-            ->assertSee('Venue Management')
-            ->assertSee('Venue Custodian')
+            ->assertSee('Facility Management')
+            ->assertSee('Facility Custodian')
             ->assertSee('background: linear-gradient(115deg, #065f46', false)
             ->assertSee('style="color: #fff;"', false)
             ->assertDontSee('Supply Office Review Queue');

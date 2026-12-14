@@ -87,7 +87,7 @@ class UrgentConflictResolutionTest extends TestCase
             ->assertOk()
             ->assertSee('Approve Reservation')
             ->assertDontSee('Decline Reservation') // Unified workflow: no Decline.
-            ->assertDontSee('Assign Alternative Venue')
+            ->assertDontSee('Assign Alternative Facility')
             ->assertDontSee('Request Revision')
             ->assertDontSee('id="open-reschedule-form"', false)
             ->assertDontSee('data-conflict-panel', false);
@@ -151,7 +151,7 @@ class UrgentConflictResolutionTest extends TestCase
         $this->actingAs($this->admin)->get(route('request.show', $normal))
             ->assertOk()
             ->assertSee('data-conflict-panel', false)
-            ->assertSee('Assign Alternative Venue')
+            ->assertSee('Assign Alternative Facility')
             ->assertSee('Mini Hall')
             ->assertDontSee('Decline Reservation'); // Unified workflow: no Decline in urgent resolution.
     }
@@ -177,7 +177,7 @@ class UrgentConflictResolutionTest extends TestCase
         // Requestor: short notice that opens the full explanation.
         $notice = $this->normalRequester->notifications()->where('type', ReservationDecision::class)->get()
             ->first(fn ($n) => $n->data['status'] === 'alternative_venue_assigned');
-        $this->assertSame('An alternative venue has been assigned.', $notice->data['body']);
+        $this->assertSame('An alternative facility has been assigned.', $notice->data['body']);
         $this->actingAs($this->normalRequester)->get(route('notifications.open', $notice->id))
             ->assertRedirect(route('request.show', $normal) . '#administrative-decisions');
         $this->actingAs($this->normalRequester)->get(route('request.show', $normal))
@@ -219,7 +219,7 @@ class UrgentConflictResolutionTest extends TestCase
         $this->makeRequest($this->normalRequester, 'FER-HALL-1', ['status' => 'approved', 'venue' => ['Mini Hall']]);
 
         $this->assertSame([], app(SupplyOfficeDecisions::class)->alternativeVenues($normal->fresh()));
-        $this->actingAs($this->admin)->get(route('request.show', $normal))->assertDontSee('Assign Alternative Venue');
+        $this->actingAs($this->admin)->get(route('request.show', $normal))->assertDontSee('Assign Alternative Facility');
         $this->actingAs($this->admin)->post(route('request.supply.decision', $normal), [
             'decision' => 'alternative_venue', 'venue' => 'Mini Hall', 'reason' => 'x x x', 'explanation' => 'This should not be accepted.',
         ])->assertSessionHasErrors('decision');

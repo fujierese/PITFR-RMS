@@ -176,10 +176,10 @@ class FacilityRequestApiController extends Controller
             'emergency_justification' => 'required_if:is_emergency,1|nullable|string|max:1000',
             'emergency_office' => ['required_if:is_emergency,1', 'nullable', Rule::in(['CHED', 'OP', 'OVP'])],
         ], [
-            'venue.required' => 'Choose a venue. Every request needs at least one venue; equipment is requested together with a venue.',
-            'venue.min' => 'Choose a venue. Every request needs at least one venue; equipment is requested together with a venue.',
-            'venue.*.exists' => 'Choose an active venue. Venues that are no longer available cannot be requested.',
-            'other_venue.prohibited' => '"Others" is not a venue. Choose one of the listed venues.',
+            'venue.required' => 'Choose a facility. Every request needs at least one facility; equipment is requested together with a facility.',
+            'venue.min' => 'Choose a facility. Every request needs at least one facility; equipment is requested together with a facility.',
+            'venue.*.exists' => 'Choose an active facility. Facilities that are no longer available cannot be requested.',
+            'other_venue.prohibited' => '"Others" is not a facility. Choose one of the listed facilities.',
             'equipment.*.distinct' => 'Each equipment item can be listed only once.',
         ] + \App\Support\EquipmentQuantity::messages('equipment_quantities.*'));
 
@@ -295,7 +295,7 @@ class FacilityRequestApiController extends Controller
             if (!$venueAvailability['available']) {
                 return response()->json([
                     'success' => false,
-                    'error' => $venueAvailability['message'] ?? 'Scheduling conflict detected with selected venues and dates.'
+                    'error' => $venueAvailability['message'] ?? 'Scheduling conflict detected with selected facilities and dates.'
                 ], 422);
             }
         }
@@ -545,7 +545,7 @@ class FacilityRequestApiController extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'error' => 'Venue availability must be confirmed before the Supply Office review.',
+                    'error' => 'Facility availability must be confirmed before the Supply Office review.',
                 ], 409);
             }
             if ($approvalType === 'equipment'
@@ -553,7 +553,7 @@ class FacilityRequestApiController extends Controller
                 DB::rollBack();
                 return response()->json([
                     'success' => false,
-                    'error' => 'The venue custodian and Supply Office must confirm availability before equipment review begins.',
+                    'error' => 'The facility custodian and Supply Office must confirm availability before equipment review begins.',
                 ], 409);
             }
 
@@ -645,20 +645,20 @@ class FacilityRequestApiController extends Controller
             && $facilityRequest->supply_office_review_status !== 'pending') {
             return response()->json([
                 'success' => false,
-                'error' => 'Venue availability can only be confirmed before the Supply Office review.',
+                'error' => 'Facility availability can only be confirmed before the Supply Office review.',
             ], 409);
         }
         if ($rejectionType === 'venue' && $facilityRequest->venue_status !== 'pending') {
             return response()->json([
                 'success' => false,
-                'error' => 'Venue availability has already been reviewed.',
+                'error' => 'Facility availability has already been reviewed.',
             ], 409);
         }
         if ($rejectionType === 'equipment'
             && $facilityRequest->supply_office_review_status !== 'confirmed') {
             return response()->json([
                 'success' => false,
-                'error' => 'The venue custodian and Supply Office must confirm availability before equipment review begins.',
+                'error' => 'The facility custodian and Supply Office must confirm availability before equipment review begins.',
             ], 409);
         }
 
@@ -680,7 +680,7 @@ class FacilityRequestApiController extends Controller
 
             $facilityRequest->addHistory(
                 $rejectionType === 'venue' ? 'venue_availability_unavailable' : 'rejected',
-                ($rejectionType === 'venue' ? 'Venue availability marked unavailable by ' : 'Equipment rejected by ')
+                ($rejectionType === 'venue' ? 'Facility availability marked unavailable by ' : 'Equipment rejected by ')
                     . $user->name . ': ' . $reason,
                 $user->id
             );

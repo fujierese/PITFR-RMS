@@ -47,7 +47,7 @@ class EquipmentReservationNotice extends Notification implements ShouldQueueAfte
     private function itemsText(): string
     {
         return collect($this->items)
-            ->map(fn (array $item) => $item['name'] . ' ×' . $item['quantity'] . ($item['provided'] ? ' (provided with venue)' : ''))
+            ->map(fn (array $item) => $item['name'] . ' ×' . $item['quantity'] . ($item['provided'] ? ' (provided with facility)' : ''))
             ->implode(', ');
     }
 
@@ -92,7 +92,7 @@ class EquipmentReservationNotice extends Notification implements ShouldQueueAfte
             ->greeting("Hello {$notifiable->name}!")
             ->line('Requestor: ' . ($this->facilityRequest->requester?->name ?? $this->facilityRequest->requested_by ?? '—'))
             ->line('Equipment: ' . $this->itemsText())
-            ->line('Venue: ' . $this->venuesText())
+            ->line('Facility: ' . $this->venuesText())
             ->line('Schedule: ' . $this->scheduleText())
             ->action('View request details', route('request.show', ['id' => $this->facilityRequest->id]));
     }

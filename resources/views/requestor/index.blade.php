@@ -134,7 +134,7 @@
             <div class="max-w-3xl">
                 <p class="text-xs font-semibold uppercase tracking-[0.25em] text-cyan-700">What happens next</p>
                 <h2 id="request-workflow-heading" class="mt-2 text-lg font-semibold text-slate-950">Your request moves through two review steps</h2>
-                <p class="mt-2 text-sm leading-6 text-slate-700">After you submit, custodians check the venue and equipment, then the Supply Office decides. Updates appear in My Requests and Notifications.</p>
+                <p class="mt-2 text-sm leading-6 text-slate-700">After you submit, custodians check the facility and equipment, then the Supply Office decides. Updates appear in My Requests and Notifications.</p>
             </div>
         </section>
     @endif
@@ -164,7 +164,7 @@
                 <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div class="min-w-0 flex-1">
                         <label for="search" class="sr-only">Search requests</label>
-                        <input type="text" id="search" name="search" value="{{ old('search', $search) }}" placeholder="Search request number, activity, organization, venue, equipment..." class="w-full rounded-3xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
+                        <input type="text" id="search" name="search" value="{{ old('search', $search) }}" placeholder="Search request number, activity, organization, facility, equipment..." class="w-full rounded-3xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
                         <button type="button" id="filters-toggle-button" aria-expanded="{{ $filtersExpanded ? 'true' : 'false' }}" class="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-100">
@@ -190,7 +190,7 @@
                         </select>
                     </div>
                     <div>
-                        <label for="venue" class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Venue</label>
+                        <label for="venue" class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Facility</label>
                         <select id="venue" name="venue" class="mt-2 w-full appearance-none rounded-2xl border border-slate-200 bg-white bg-[url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22 fill=%22none%22 stroke=%22%2364758b%22 stroke-width=%221.5%22%3E%3Cpath d=%22M5 7.5l5 5 5-5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E')] bg-[length:16px_16px] bg-[position:right_0.9rem_center] bg-no-repeat px-4 py-3 pr-10 text-sm text-slate-700 shadow-sm outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100">
                             <option value="">All</option>
                             @foreach ($requestVenueOptions as $venueOption)
@@ -273,8 +273,8 @@
                                         $progressLabels = match ($statusKey) {
                                             'rejected' => ['Forwarded for review', 'Rejected'],
                                             'cancelled' => ['Submitted', 'Cancelled'],
-                                            'completed' => ['Forwarded for review', 'Venue Approved', 'Equipment Approved', 'Completed'],
-                                            'approved' => ['Forwarded for review', 'Venue Approved', 'Equipment Approved'],
+                                            'completed' => ['Forwarded for review', 'Facility Approved', 'Equipment Approved', 'Completed'],
+                                            'approved' => ['Forwarded for review', 'Facility Approved', 'Equipment Approved'],
                                             default => [],
                                         };
                                         $progressActiveIndex = match ($statusKey) {
@@ -374,7 +374,7 @@
                                 </div>
                             </div>
                             <div class="mt-4 space-y-2 text-sm text-slate-600">
-                                <div><span class="font-semibold text-slate-900">Venue:</span> {{ $venueLabel }}</div>
+                                <div><span class="font-semibold text-slate-900">Facility:</span> {{ $venueLabel }}</div>
                                 <div>
                                     <span class="font-semibold text-slate-900">Equipment:</span>
                                     @forelse ($equipmentGroups as $equipmentVenue => $equipmentItems)
@@ -391,7 +391,7 @@
                                     @endforelse
                                 </div>
                                 <div>
-                                    <span class="font-semibold text-slate-900">Venue Schedules:</span>
+                                    <span class="font-semibold text-slate-900">Facility Schedules:</span>
                                     <ul class="mt-1 space-y-1">
                                         @forelse($venueScheduleSummaries as $schedule)
                                             <li>{{ $schedule['venue'] }}: {{ $schedule['label'] }}</li>
@@ -497,9 +497,9 @@
                                         <x-status-badge :status="$statusKey" :label="$statusLabel" />
                                     </div>
                                     <div class="mt-4 space-y-2 text-sm text-slate-600">
-                                        <div><span class="font-semibold text-slate-900">Venue:</span> {{ empty($upcomingReservation->getVenueNames()) ? '-' : implode(', ', $upcomingReservation->getVenueNames()) }}</div>
+                                        <div><span class="font-semibold text-slate-900">Facility:</span> {{ empty($upcomingReservation->getVenueNames()) ? '-' : implode(', ', $upcomingReservation->getVenueNames()) }}</div>
                                         <div>
-                                            <span class="font-semibold text-slate-900">Venue Schedules:</span>
+                                            <span class="font-semibold text-slate-900">Facility Schedules:</span>
                                             <ul class="mt-1 space-y-1">
                                                 @forelse($upcomingReservation->getVenueScheduleSummaries() as $schedule)
                                                     <li>{{ $schedule['venue'] }}: {{ $schedule['label'] }}</li>

@@ -69,7 +69,7 @@ class IgpController extends Controller
             ])->save();
             $locked->addHistory(
                 'igp_forwarded_to_custodian',
-                'IGP (' . $igp->name . ') reviewed the inquiry and forwarded it to the venue custodian.' . ($notes !== '' ? ' Notes: ' . $notes : ''),
+                'IGP (' . $igp->name . ') reviewed the inquiry and forwarded it to the facility custodian.' . ($notes !== '' ? ' Notes: ' . $notes : ''),
                 $igp->getKey()
             );
 
@@ -82,7 +82,7 @@ class IgpController extends Controller
         }
         $facilityRequest->requester?->notify(new RequestStatusChanged($facilityRequest, 'outsider_inquiry_forwarded', '', $igp->name . ' - IGP'));
 
-        return back()->with('success', 'Inquiry forwarded to the venue custodian.');
+        return back()->with('success', 'Inquiry forwarded to the facility custodian.');
     }
 
     /** B.5: after Supply Office approval, IGP tells the client the requirements. */

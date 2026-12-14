@@ -136,7 +136,7 @@ class VenueCapacityRulesTest extends TestCase
         $this->actingAs($this->requester)
             ->get(route('requestor.index', ['tab' => 'create']))
             ->assertOk()
-            ->assertSee('Participants at this venue')
+            ->assertSee('Participants at this facility')
             ->assertSee('Request a capacity exception')
             ->assertSee('data-venue-capacity="50"', false);
     }

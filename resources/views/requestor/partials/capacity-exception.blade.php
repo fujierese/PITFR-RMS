@@ -14,7 +14,7 @@
     $capacityStatus = match ($request->capacity_exception_status) {
         'approved' => ['Approved', 'bg-emerald-100 text-emerald-800'],
         'rejected' => ['Not Approved', 'bg-rose-100 text-rose-800'],
-        default => ['Awaiting Venue Custodian Decision', 'bg-amber-100 text-amber-800'],
+        default => ['Awaiting Facility Custodian Decision', 'bg-amber-100 text-amber-800'],
     };
     // Requests decided before per-venue records: the reviewer stored on the request.
     $legacyReviewer = $request->capacity_exception_reviewed_by_id ? \App\Models\User::find($request->capacity_exception_reviewed_by_id) : null;
@@ -26,7 +26,7 @@
         <h2 class="text-lg font-semibold text-slate-900">Capacity Exception</h2>
         <span class="rounded-full px-3 py-1 text-xs font-semibold {{ $capacityStatus[1] }}" data-capacity-status>{{ $capacityStatus[0] }}</span>
     </div>
-    <p class="mt-1 text-sm text-slate-600">The venue custodian decides whether the venue can hold more participants than its registered capacity. This is a capacity decision only; it is not the reservation approval.</p>
+    <p class="mt-1 text-sm text-slate-600">The facility custodian decides whether the facility can hold more participants than its registered capacity. This is a capacity decision only; it is not the reservation approval.</p>
 
     <div class="mt-4 space-y-4">
         @foreach((array) ($request->capacity_exception_decisions ?? []) + array_fill_keys(array_keys($exceptionVenues), null) as $venueName => $ignored)
@@ -46,8 +46,8 @@
             @endphp
             <article class="rounded-2xl border border-slate-200 bg-slate-50 p-4" data-capacity-venue="{{ $venueName }}">
                 <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-                    <div><dt class="inline text-slate-500">Venue:</dt> <dd class="inline font-semibold text-slate-900">{{ $venueName }}</dd></div>
-                    <div><dt class="inline text-slate-500">Status:</dt> <dd class="inline font-semibold {{ $venueDecision === 'approved' ? 'text-emerald-800' : ($venueDecision === 'not_approved' ? 'text-rose-800' : 'text-amber-800') }}" data-capacity-venue-status>{{ match ($venueDecision) { 'approved' => 'Approved', 'not_approved' => 'Not Approved', default => 'Awaiting Venue Custodian Decision' } }}</dd></div>
+                    <div><dt class="inline text-slate-500">Facility:</dt> <dd class="inline font-semibold text-slate-900">{{ $venueName }}</dd></div>
+                    <div><dt class="inline text-slate-500">Status:</dt> <dd class="inline font-semibold {{ $venueDecision === 'approved' ? 'text-emerald-800' : ($venueDecision === 'not_approved' ? 'text-rose-800' : 'text-amber-800') }}" data-capacity-venue-status>{{ match ($venueDecision) { 'approved' => 'Approved', 'not_approved' => 'Not Approved', default => 'Awaiting Facility Custodian Decision' } }}</dd></div>
                     <div><dt class="inline text-slate-500">Requested participants:</dt> <dd class="inline font-semibold text-slate-900">{{ $participants }}</dd></div>
                     <div><dt class="inline text-slate-500">Registered capacity:</dt> <dd class="inline font-semibold text-slate-900">{{ $capacity ?? 'Not set' }}</dd></div>
                     @if($additional !== null)
@@ -66,12 +66,12 @@
                         @if($decision['remarks'] ?? null)<p class="mt-1">Remarks: {{ $decision['remarks'] }}</p>@endif
                         @if($decision['reason'] ?? null)<p class="mt-1">Reason: {{ $decision['reason'] }}</p>@endif
                         @if($decision['suggested_venue'] ?? null)
-                            <p class="mt-1">Suggested alternative venue: <span class="font-semibold">{{ $decision['suggested_venue'] }}</span>. {{ $decision['recommendation'] }}</p>
+                            <p class="mt-1">Suggested alternative facility: <span class="font-semibold">{{ $decision['suggested_venue'] }}</span>. {{ $decision['recommendation'] }}</p>
                         @endif
                         @if(($decision['requestor_response'] ?? null) === 'accepted')
-                            <p class="mt-1 font-medium">The requestor accepted the suggested venue.</p>
+                            <p class="mt-1 font-medium">The requestor accepted the suggested facility.</p>
                         @elseif(($decision['requestor_response'] ?? null) === 'chose_other')
-                            <p class="mt-1 font-medium">The requestor chose another venue.</p>
+                            <p class="mt-1 font-medium">The requestor chose another facility.</p>
                         @endif
                     </div>
 
@@ -87,18 +87,18 @@
                                         <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">Accept {{ $decision['suggested_venue'] }}</button>
                                     </form>
                                 @endif
-                                <a href="{{ route('requestor.edit', $request->id) }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Choose another venue</a>
+                                <a href="{{ route('requestor.edit', $request->id) }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Choose another facility</a>
                             </div>
                             @php $fits = $capacityService->alternativeVenues($request, $venueName); @endphp
                             @if($fits !== [])
-                                <p class="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Available venues that fit {{ $participants }} participants at this time</p>
+                                <p class="mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Available facilities that fit {{ $participants }} participants at this time</p>
                                 <ul class="mt-1 flex flex-wrap gap-2">
                                     @foreach($fits as $fit)
                                         <li class="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">{{ $fit['name'] }}{{ $fit['capacity'] ? ' · ' . $fit['capacity'] : '' }}</li>
                                     @endforeach
                                 </ul>
                             @else
-                                <p class="mt-3 text-xs text-slate-600">No other venue that fits is free at this time. You can change the schedule or participants in the request.</p>
+                                <p class="mt-3 text-xs text-slate-600">No other facility that fits is free at this time. You can change the schedule or participants in the request.</p>
                             @endif
                         </div>
                     @endif
@@ -113,7 +113,7 @@
                             <input type="hidden" name="venue" value="{{ $venueName }}">
                             <input type="hidden" name="decision" value="approved">
                             <p class="text-sm font-semibold text-emerald-900">Approve Capacity Exception</p>
-                            <p class="text-xs text-slate-600">The venue can hold {{ $participants }} participants despite its registered capacity.</p>
+                            <p class="text-xs text-slate-600">The facility can hold {{ $participants }} participants despite its registered capacity.</p>
                             <label class="block text-xs font-medium text-slate-700">Remarks (optional)
                                 <textarea name="remarks" rows="2" maxlength="1000" class="{{ $field }}"></textarea>
                             </label>
@@ -125,18 +125,18 @@
                             <input type="hidden" name="decision" value="not_approved">
                             <p class="text-sm font-semibold text-rose-900">Do Not Approve Capacity Exception</p>
                             <label class="block text-xs font-medium text-slate-700">Reason (shown to the requestor) <span class="text-red-600">*</span>
-                                <textarea name="reason" rows="2" required minlength="5" maxlength="1000" class="{{ $field }}" placeholder="Why the venue cannot hold this number of participants"></textarea>
+                                <textarea name="reason" rows="2" required minlength="5" maxlength="1000" class="{{ $field }}" placeholder="Why the facility cannot hold this number of participants"></textarea>
                             </label>
                             <fieldset class="space-y-1 text-sm text-slate-700">
                                 <legend class="text-xs font-medium text-slate-700">Next step <span class="text-red-600">*</span></legend>
-                                <label class="flex items-center gap-2"><input type="radio" name="next_step" value="requestor_choose" checked data-next-step> Let the requestor choose another venue</label>
-                                <label class="flex items-center gap-2 {{ $alternatives === [] ? 'opacity-50' : '' }}"><input type="radio" name="next_step" value="suggest_venue" @disabled($alternatives === []) data-next-step> Suggest an alternative venue</label>
-                                @if($alternatives === [])<p class="text-xs text-slate-500">No other venue that fits is free at this time.</p>@endif
+                                <label class="flex items-center gap-2"><input type="radio" name="next_step" value="requestor_choose" checked data-next-step> Let the requestor choose another facility</label>
+                                <label class="flex items-center gap-2 {{ $alternatives === [] ? 'opacity-50' : '' }}"><input type="radio" name="next_step" value="suggest_venue" @disabled($alternatives === []) data-next-step> Suggest an alternative facility</label>
+                                @if($alternatives === [])<p class="text-xs text-slate-500">No other facility that fits is free at this time.</p>@endif
                             </fieldset>
                             <div class="hidden space-y-2" data-suggest-fields>
-                                <label class="block text-xs font-medium text-slate-700">Alternative venue
+                                <label class="block text-xs font-medium text-slate-700">Alternative facility
                                     <select name="suggested_venue" class="{{ $field }}" disabled>
-                                        <option value="">Choose a venue</option>
+                                        <option value="">Choose a facility</option>
                                         @foreach($alternatives as $alternative)
                                             <option value="{{ $alternative['name'] }}">{{ $alternative['name'] }}{{ $alternative['capacity'] ? ' (capacity ' . $alternative['capacity'] . ')' : '' }}</option>
                                         @endforeach

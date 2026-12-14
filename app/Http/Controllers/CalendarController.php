@@ -166,7 +166,7 @@ class CalendarController extends Controller
                 'extendedProps' => [
                     'status' => ucfirst($req->status),
                     'displayStatus' => $awaitingVenueConfirmation
-                        ? 'Awaiting venue confirmation'
+                        ? 'Awaiting facility confirmation'
                         : ucfirst(str_replace('_', ' ', (string) $req->status)),
                     'awaitingVenueConfirmation' => $awaitingVenueConfirmation,
                     'venue' => implode(', ', $venueNames),
@@ -633,7 +633,7 @@ class CalendarController extends Controller
 
                 $venueName = collect($lockedRequest->getVenueNames())
                     ->first(fn (string $name): bool => mb_strtolower(trim($name)) === mb_strtolower(trim($validated['venue'])));
-                abort_unless($venueName !== null, 422, 'The selected venue is not part of this request.');
+                abort_unless($venueName !== null, 422, 'The selected facility is not part of this request.');
 
                 $availability = app(AvailabilityService::class);
                 if ($isRevisionVenueReview && $pendingRevision) {
@@ -647,7 +647,7 @@ class CalendarController extends Controller
 
                     return response()->json([
                         'available' => $conflict === null,
-                        'message' => $conflict ?? 'The proposed venue schedule is available.',
+                        'message' => $conflict ?? 'The proposed facility schedule is available.',
                     ]);
                 }
 

@@ -438,7 +438,7 @@ class AdminController extends Controller
                 'school_id_number' => $isStudent ? $validated['school_id_number'] : null,
                 'faculty_id' => $validated['account_type'] === 'faculty' ? $validated['faculty_id'] : null,
                 'position' => match ($validated['account_type']) {
-                    'custodian_venue' => 'Venue Custodian',
+                    'custodian_venue' => 'Facility Custodian',
                     'custodian_equipment' => 'Equipment Custodian',
                     'supply_office' => $position !== '' ? $position : 'Supply Office Staff',
                     'igp' => 'IGP Coordinator',

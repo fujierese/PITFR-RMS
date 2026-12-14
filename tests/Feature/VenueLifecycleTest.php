@@ -106,14 +106,14 @@ class VenueLifecycleTest extends TestCase
         $this->actingAs($this->admin)->patch(route('supply-office.venues.toggle', $this->venue));
 
         $this->assertSame(
-            ['Venue "Covered Court" was disabled by ' . $this->admin->name . '.', 'Venue "Covered Court" was re-enabled by ' . $this->admin->name . '.'],
+            ['Facility "Covered Court" was disabled by ' . $this->admin->name . '.', 'Facility "Covered Court" was re-enabled by ' . $this->admin->name . '.'],
             \App\Models\AuditLog::query()->whereIn('action', ['venue_disabled', 'venue_enabled'])->orderBy('id')->pluck('details')->all()
         );
         $this->assertSame([$this->admin->id, $this->admin->id], \App\Models\AuditLog::query()->whereIn('action', ['venue_disabled', 'venue_enabled'])->pluck('actor_id')->all());
 
         $this->actingAs($this->admin)->get(route('admin.audit-logs'))
             ->assertOk()
-            ->assertSee('Venue &quot;Covered Court&quot; was disabled', false);
+            ->assertSee('Facility &quot;Covered Court&quot; was disabled', false);
     }
 
     public function test_reassigning_tells_the_new_custodian_and_notes_the_bookings(): void
@@ -147,7 +147,7 @@ class VenueLifecycleTest extends TestCase
         $this->assertNotNull($this->venue->fresh());
 
         $unused = Venue::create(['name' => 'Spare Room', 'capacity' => 20, 'custodian_id' => $this->custodian->id, 'is_active' => true]);
-        $this->actingAs($this->admin)->delete(route('supply-office.venues.destroy', $unused))->assertSessionHas('success', 'Venue deleted successfully.');
+        $this->actingAs($this->admin)->delete(route('supply-office.venues.destroy', $unused))->assertSessionHas('success', 'Facility deleted successfully.');
         $this->assertNull($unused->fresh());
     }
 

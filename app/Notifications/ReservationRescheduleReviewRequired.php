@@ -31,7 +31,7 @@ class ReservationRescheduleReviewRequired extends Notification implements Should
             ->subject('Custodian review needed: ' . $this->revision->facilityRequest->control_number)
             ->greeting('Hello ' . ($notifiable->name ?? 'there') . '!')
             ->line($this->acceptedByName . ' accepted the suggested new schedule.')
-            ->line('Please review the suggested schedule and confirm whether your assigned venue or equipment is available.')
+            ->line('Please review the suggested schedule and confirm whether your assigned facility or equipment is available.')
             ->line('The current reservation remains unchanged until all required responses are received.')
             ->action('Review proposal', route('request.show', $this->revision->facilityRequest));
     }

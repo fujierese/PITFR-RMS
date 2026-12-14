@@ -101,7 +101,7 @@ class RevisionHistory extends Model
         if ($this->old_venue !== $this->new_venue) {
             $oldVenues = implode(', ', (array) $this->old_venue);
             $newVenues = implode(', ', (array) $this->new_venue);
-            $changes[] = "Venue: {$oldVenues} → {$newVenues}";
+            $changes[] = "Facility: {$oldVenues} → {$newVenues}";
         }
 
         return implode(' | ', $changes);

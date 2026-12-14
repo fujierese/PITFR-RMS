@@ -115,17 +115,17 @@ class ReservationHistoryController extends Controller
                 ->orWhereJsonContains('authorized_custodian_ids', (int) $user->id)
                 ->pluck('name');
             $assigned = collect([
-                $venueNames->isNotEmpty() ? 'venues: ' . $venueNames->implode(', ') : null,
+                $venueNames->isNotEmpty() ? 'facilities: ' . $venueNames->implode(', ') : null,
                 $equipmentNames->isNotEmpty() ? 'equipment: ' . $equipmentNames->implode(', ') : null,
             ])->filter()->implode('; ');
 
             return [
                 'role' => 'custodian',
-                'description' => 'Completed reservations that used your assigned ' . ($assigned !== '' ? $assigned : 'venues or equipment') . '.',
+                'description' => 'Completed reservations that used your assigned ' . ($assigned !== '' ? $assigned : 'facilities or equipment') . '.',
                 'columns' => ['requester', 'assignment', 'equipment'],
                 'empty' => $venueNames->isEmpty() && $equipmentNames->isEmpty()
-                    ? 'No venue or equipment is assigned to you, so there is no reservation history to show.'
-                    : 'No completed reservation has used your assigned venues or equipment yet.',
+                    ? 'No facility or equipment is assigned to you, so there is no reservation history to show.'
+                    : 'No completed reservation has used your assigned facilities or equipment yet.',
                 'venueNames' => $venueNames, 'equipmentNames' => $equipmentNames,
             ];
         }

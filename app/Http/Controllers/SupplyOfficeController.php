@@ -140,7 +140,7 @@ class SupplyOfficeController extends Controller
             'outsider_hold_until' => ['nullable', 'date', 'after_or_equal:today'],
         ], [
             'outsider_hold_until.after_or_equal' => 'The requirements deadline cannot be in the past.',
-            'decision.in' => 'Mark Unavailable is no longer used. If the venue cannot be used, suggest a new schedule instead.',
+            'decision.in' => 'Mark Unavailable is no longer used. If the facility cannot be used, suggest a new schedule instead.',
         ]);
 
         $user = Auth::user();
@@ -219,7 +219,7 @@ class SupplyOfficeController extends Controller
                     // Supply Office cannot confirm availability while one is unresolved.
                     if (! $facilityRequest->capacityExceptionResolved()) {
                         throw \Illuminate\Validation\ValidationException::withMessages([
-                            'decision' => 'The venue custodian has not approved the capacity exception for '
+                            'decision' => 'The facility custodian has not approved the capacity exception for '
                                 . implode(', ', array_keys($facilityRequest->capacityExceptionVenues())) . ' yet.',
                         ]);
                     }
@@ -276,7 +276,7 @@ class SupplyOfficeController extends Controller
                 $approved
                     ? 'Supply Office approved the inquiry, subject to the institution\'s requirements. IGP will coordinate them with the client.'
                         . ($facilityRequest->outsider_hold_until ? ' Schedule held until ' . $facilityRequest->outsider_hold_until->format('M j, Y') . '.' : '')
-                    : 'Supply Office requested an alternative venue or schedule: ' . $facilityRequest->supply_office_review_notes,
+                    : 'Supply Office requested an alternative facility or schedule: ' . $facilityRequest->supply_office_review_notes,
                 $user->getKey()
             );
             if ($approved) {
@@ -347,7 +347,7 @@ class SupplyOfficeController extends Controller
         $facilityRequest->requester?->notify($notice);
         Notification::send(User::query()->withAnyRole(['igp'])->get(), $notice);
 
-        return back()->with('success', 'Approval cancelled. The venue schedule is released.');
+        return back()->with('success', 'Approval cancelled. The facility schedule is released.');
     }
 
     public function reviewCancellation(Request $request, FacilityRequest $facilityRequest)
@@ -792,9 +792,9 @@ class SupplyOfficeController extends Controller
             'end_time.required' => 'Enter an end time.',
             'start_time.regex' => 'Enter the start time as hours and minutes, for example 9:00 AM.',
             'end_time.regex' => 'Enter the end time as hours and minutes, for example 5:00 PM.',
-            'venue.required' => 'Choose at least one venue.',
-            'venue.min' => 'Choose at least one venue.',
-            'venue.*.exists' => 'One of the chosen venues is not available for booking.',
+            'venue.required' => 'Choose at least one facility.',
+            'venue.min' => 'Choose at least one facility.',
+            'venue.*.exists' => 'One of the chosen facilities is not available for booking.',
         ]);
 
         $facilityRequest = FacilityRequest::findOrFail($validated['facility_request_id']);
@@ -811,10 +811,10 @@ class SupplyOfficeController extends Controller
                     ->intersect($assignedVenues)
                     ->isNotEmpty(),
                 403,
-                'You may only propose a new schedule for a pending request assigned to one of your venues.'
+                'You may only propose a new schedule for a pending request assigned to one of your facilities.'
             );
             if (($validated['override_conflict'] ?? false) || ($validated['memorandum_priority'] ?? false)) {
-                abort(403, 'Venue custodians cannot override schedule conflicts or submit memorandum-priority transfers.');
+                abort(403, 'Facility custodians cannot override schedule conflicts or submit memorandum-priority transfers.');
             }
         }
         if ($validated['start_time'] <= '05:00' || $validated['end_time'] <= '05:00') {
@@ -949,7 +949,7 @@ class SupplyOfficeController extends Controller
             if ($facilityRequest->status !== 'approved' || ! ($validated['override_conflict'] ?? false)) {
                 return $this->revisionFailure(
                     $request,
-                    "The suggested schedule conflicts with: $conflictDetails. Choose another date, time or venue."
+                    "The suggested schedule conflicts with: $conflictDetails. Choose another date, time or facility."
                         . ($facilityRequest->status === 'approved' ? ' Provide an override reason to proceed.' : ''),
                     'conflict'
                 );
@@ -1094,7 +1094,7 @@ class SupplyOfficeController extends Controller
         }
         Venue::create($validated);
 
-        return back()->with('success', 'Venue created successfully.');
+        return back()->with('success', 'Facility created successfully.');
     }
 
     public function updateVenue(Request $request, Venue $venue)
@@ -1126,20 +1126,20 @@ class SupplyOfficeController extends Controller
         // REQ-20: say which bookings the new custodian now looks after.
         if ($venue->wasChanged('custodian_id')
             && ($reassignWarning = \App\Support\VenueLifecycle::warningFor($venue, \App\Support\VenueLifecycle::liveBookings($venue), 'reassigned'))) {
-            return back()->with('success', 'Venue updated successfully.')->with('warning', $reassignWarning);
+            return back()->with('success', 'Facility updated successfully.')->with('warning', $reassignWarning);
         }
 
         // REQ-02: tell the Supply Office which bookings no longer fit.
         if ($venue->wasChanged('capacity') && $venue->capacity !== null) {
             $affected = FacilityRequest::activeRequestsAboveCapacity($venue, (int) $venue->capacity);
             if ($affected->isNotEmpty()) {
-                return back()->with('success', 'Venue updated successfully.')->with('warning',
+                return back()->with('success', 'Facility updated successfully.')->with('warning',
                     "The new capacity ({$venue->capacity}) is below the participants of " . $affected->count()
                     . ' active booking(s): ' . $affected->pluck('control_number')->implode(', ') . '. Each one was noted in its history; review them.');
             }
         }
 
-        return back()->with('success', 'Venue updated successfully.');
+        return back()->with('success', 'Facility updated successfully.');
     }
 
     public function destroyVenue(Request $request, Venue $venue)
@@ -1154,7 +1154,7 @@ class SupplyOfficeController extends Controller
 
         $venue->delete();
 
-        return back()->with('success', 'Venue deleted successfully.');
+        return back()->with('success', 'Facility deleted successfully.');
     }
 
     /** REQ-20 / QA-2: disable or re-enable a venue (Supply Office only); its bookings are kept and noted. */
@@ -1816,7 +1816,7 @@ class SupplyOfficeController extends Controller
                 return preg_match('/^[\s\t\r]*[=+\-@]/u', $value) === 1 ? "'" . $value : $value;
             };
 
-            fputcsv($handle, ['Control Number', 'Activity', 'Requestor', 'Department', 'Priority', 'Start', 'End', 'Venues', 'Equipment', 'Equipment Units', 'Participants']);
+            fputcsv($handle, ['Control Number', 'Activity', 'Requestor', 'Department', 'Priority', 'Start', 'End', 'Facilities', 'Equipment', 'Equipment Units', 'Participants']);
             foreach ($rows as $row) {
                 fputcsv($handle, [
                     $safeCsvText($row['request']->control_number),
@@ -1973,7 +1973,7 @@ class SupplyOfficeController extends Controller
                 'Participants',
                 'Request Date',
                 'Time',
-                'Venue',
+                'Facility',
                 'Equipment',
                 'Requester',
                 'Priority',
