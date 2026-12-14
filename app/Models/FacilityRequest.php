@@ -2759,14 +2759,26 @@ class FacilityRequest extends Model
             throw new \Exception('Equipment has already been recorded as fulfilled for this request.');
         }
 
-        $requestedQuantities = $this->resolvedQuantities();
+        // FIX-003-DEC11: only equipment actually issued (lent) on this reservation AND assigned to this
+        // custodian is processed. The old code walked every item assigned to the custodian on the
+        // request, including venue-included items such as "Sound System", and then read
+        // $requestedQuantities[$itemName] for an item that was never issued ("Undefined array key").
+        $returnable = $this->getReturnableEquipmentForCustodian($custodianId);
+        if ($returnable === []) {
+            throw new \InvalidArgumentException('None of the equipment issued on this reservation is assigned to you, so there is nothing for you to return.');
+        }
+        $returnableByName = [];
+        foreach ($returnable as $item) {
+            $returnableByName[$item['name']] = $item;
+        }
         $returnedItems = $this->equipment_returned_items ?? [];
         $custodianKey = (string) $custodianId;
         $prevCustodianData = $returnedItems[$custodianKey] ?? $returnedItems[$custodianId] ?? [];
-        $assignedQuantities = $this->getAssignedEquipmentForCustodian($custodianId);
-        $normalizedReturns = $this->normalizeReturnQuantities($returnedEquipment, $assignedQuantities, 'returned');
-        $normalizedDamaged = $this->normalizeReturnQuantities($damageDetails, $assignedQuantities, 'damaged');
-        $normalizedMissing = $this->normalizeReturnQuantities($missingDetails, $assignedQuantities, 'missing');
+        $normalizedReturns = $this->normalizeReturnQuantities($returnedEquipment, $returnable, 'returned');
+        $normalizedDamaged = $this->normalizeReturnQuantities($damageDetails, $returnable, 'damaged');
+        $normalizedMissing = $this->normalizeReturnQuantities($missingDetails, $returnable, 'missing');
+        $damageRemarks = $this->remarksByItemName($damageRemarks, $returnable);
+        $missingRemarks = $this->remarksByItemName($missingRemarks, $returnable);
 
         $prevReturns = $prevCustodianData['equipment'] ?? [];
         $prevDamaged = $prevCustodianData['damaged'] ?? [];
@@ -2777,8 +2789,9 @@ class FacilityRequest extends Model
             'missing' => $prevMissing,
         ];
         $inventoryDeltas = [];
+        $changed = false;
 
-        foreach ($assignedQuantities as $itemName => $requestedByCustodian) {
+        foreach ($returnableByName as $itemName => $returnableItem) {
             $oldReturned = (int) ($prevReturns[$itemName] ?? 0);
             $oldDamaged = (int) ($prevDamaged[$itemName] ?? 0);
             $oldMissing = (int) ($prevMissing[$itemName] ?? 0);
@@ -2793,18 +2806,15 @@ class FacilityRequest extends Model
                 throw new \InvalidArgumentException("Damaged quantity for '{$itemName}' must be part of the newly returned quantity.");
             }
 
-            $returnedByOthers = 0;
-            $missingByOthers = 0;
-            foreach ($returnedItems as $otherCustodianId => $otherData) {
-                if ((string) $otherCustodianId === $custodianKey) {
-                    continue;
-                }
-                $returnedByOthers += (int) ($otherData['equipment'][$itemName] ?? 0);
-                $missingByOthers += (int) ($otherData['missing'][$itemName] ?? 0);
+            // Available to Return = issued on this reservation - already returned/missing (all custodians).
+            $issued = (int) $returnableItem['issued'];
+            $accountedByOthers = (int) $returnableItem['accounted_by_others'];
+            if ($accountedByOthers + $newReturned + $newMissing > $issued) {
+                $remaining = max(0, $issued - $accountedByOthers - $oldReturned - $oldMissing);
+                throw new \InvalidArgumentException("Returned and missing quantity for '{$itemName}' cannot exceed the {$issued} issued on this reservation ({$remaining} still outstanding).");
             }
-
-            if ($returnedByOthers + $missingByOthers + $newReturned + $newMissing > (int) $requestedQuantities[$itemName]) {
-                throw new \InvalidArgumentException("Returned and missing quantity for '{$itemName}' exceeds the approved quantity.");
+            if ($newReturned !== $oldReturned || $newDamaged !== $oldDamaged || $newMissing !== $oldMissing) {
+                $changed = true;
             }
 
             $custodianData['equipment'][$itemName] = $newReturned;
@@ -2813,32 +2823,25 @@ class FacilityRequest extends Model
 
             $goodReturnDelta = ($newReturned - $oldReturned) - ($newDamaged - $oldDamaged);
             if ($goodReturnDelta > 0) {
-                $equipment = $this->findEquipmentForCustodian($itemName, $custodianId);
-                if (! $equipment) {
-                    throw new \InvalidArgumentException("Equipment '{$itemName}' is no longer assigned to this custodian.");
-                }
-                $inventoryDeltas[$equipment->id] = [$equipment, $goodReturnDelta];
-            }
-        }
-
-        foreach ([$returnedEquipment, $damageDetails, $missingDetails] as $quantities) {
-            foreach (array_keys($quantities) as $itemName) {
-                if (! array_key_exists($itemName, $assignedQuantities)) {
-                    throw new \InvalidArgumentException("Equipment '{$itemName}' is not assigned to this custodian for this request.");
-                }
+                $inventoryDeltas[(int) $returnableItem['equipment_id']] = $goodReturnDelta;
             }
         }
 
         if (array_sum($custodianData['equipment']) + array_sum($custodianData['missing']) === 0) {
             throw new \InvalidArgumentException('Record at least one returned or missing unit.');
         }
+        // A repeated or double-clicked submission carries the same cumulative quantities: refuse it
+        // instead of writing a second identical return record.
+        if (! $changed) {
+            throw new \InvalidArgumentException('These return quantities are already recorded. Enter the new cumulative quantities to record more.');
+        }
 
         $custodianData['returned_at'] = now()->toISOString();
         $custodianData['notes'] = $notes;
         $returnedItems[$custodianKey] = $custodianData;
 
-        foreach ($inventoryDeltas as [$equipment, $quantity]) {
-            $locked = \App\Models\Equipment::whereKey($equipment->id)->lockForUpdate()->first();
+        foreach ($inventoryDeltas as $equipmentId => $quantity) {
+            $locked = \App\Models\Equipment::whereKey($equipmentId)->lockForUpdate()->first();
             if ($locked) {
                 $locked->quantity_available = min($locked->quantity, $locked->quantity_available + $quantity);
                 $locked->save();
@@ -2903,20 +2906,110 @@ class FacilityRequest extends Model
         $this->addHistory('equipment_returned', $historyDetail . '.', $custodianId);
     }
 
-    private function normalizeReturnQuantities(array $quantities, array $assignedQuantities, string $label): array
+    /**
+     * Return quantities keyed by item name. Keys may be the equipment's database ID (the form) or its
+     * name (older clients and the API); anything not issued on this reservation to this custodian is refused.
+     *
+     * @param  array<int|string, mixed>  $returnable  getReturnableEquipmentForCustodian()
+     */
+    private function normalizeReturnQuantities(array $quantities, array $returnable, string $label): array
     {
         $normalized = [];
-        foreach ($quantities as $itemName => $quantity) {
-            if (! array_key_exists($itemName, $assignedQuantities)) {
-                throw new \InvalidArgumentException("Equipment '{$itemName}' is not assigned to this custodian for this request.");
+        foreach ($quantities as $key => $quantity) {
+            $itemName = $this->returnableItemName($key, $returnable);
+            if ($quantity === null || $quantity === '') {
+                continue;
             }
             if (! is_numeric($quantity) || (int) $quantity != $quantity || (int) $quantity < 0) {
-                throw new \InvalidArgumentException("The {$label} quantity for '{$itemName}' must be a non-negative integer.");
+                throw new \InvalidArgumentException("The {$label} quantity for '{$itemName}' must be a whole number of 0 or more.");
             }
             $normalized[$itemName] = (int) $quantity;
         }
 
         return $normalized;
+    }
+
+    /** @param  array<int|string, mixed>  $returnable */
+    private function remarksByItemName(array $remarks, array $returnable): array
+    {
+        $byName = [];
+        foreach ($remarks as $key => $remark) {
+            $byName[$this->returnableItemName($key, $returnable)] = $remark;
+        }
+
+        return $byName;
+    }
+
+    /** @param  array<int|string, mixed>  $returnable */
+    private function returnableItemName(int|string $key, array $returnable): string
+    {
+        if (is_int($key) || ctype_digit((string) $key)) {
+            if (isset($returnable[(int) $key])) {
+                return $returnable[(int) $key]['name'];
+            }
+        }
+        foreach ($returnable as $item) {
+            if (mb_strtolower(trim($item['name'])) === mb_strtolower(trim((string) $key))) {
+                return $item['name'];
+            }
+        }
+
+        throw new \InvalidArgumentException("'{$key}' was not issued on this reservation or is not assigned to you, so it cannot be returned here.");
+    }
+
+    /**
+     * FIX-003-DEC11: what one equipment custodian can still account for on this reservation, keyed by
+     * the equipment's database ID. Only additional (lent) equipment is issued and returned; equipment
+     * that comes with the venue stays at the venue. The figures are scoped to this reservation and
+     * never use general inventory availability:
+     *   Available to Return (outstanding) = issued - returned - missing (by every custodian).
+     *
+     * @return array<int, array{equipment_id: int, name: string, issued: int, returned: int, damaged: int, missing: int, accounted_by_others: int, max_accountable: int, outstanding: int}>
+     */
+    public function getReturnableEquipmentForCustodian(int $custodianId): array
+    {
+        $records = $this->equipment_returned_items ?? [];
+        $custodianKey = (string) $custodianId;
+        $own = is_array($records[$custodianKey] ?? null) ? $records[$custodianKey] : [];
+        $result = [];
+
+        foreach ($this->getAdditionalEquipmentQuantities() as $itemName => $issued) {
+            $issued = (int) $issued;
+            $itemName = (string) $itemName;
+            if ($issued <= 0) {
+                continue;
+            }
+            $equipment = $this->findEquipmentForCustodian($itemName, $custodianId);
+            if (! $equipment) {
+                continue;
+            }
+
+            $accountedByOthers = 0;
+            foreach ($records as $otherCustodianId => $record) {
+                if ((string) $otherCustodianId === $custodianKey || ! is_array($record)) {
+                    continue;
+                }
+                $accountedByOthers += max(0, (int) ($record['equipment'][$itemName] ?? 0))
+                    + max(0, (int) ($record['missing'][$itemName] ?? 0));
+            }
+            $returned = max(0, (int) ($own['equipment'][$itemName] ?? 0));
+            $missing = max(0, (int) ($own['missing'][$itemName] ?? 0));
+            $maxAccountable = max(0, $issued - $accountedByOthers);
+
+            $result[(int) $equipment->id] = [
+                'equipment_id' => (int) $equipment->id,
+                'name' => $itemName,
+                'issued' => $issued,
+                'returned' => $returned,
+                'damaged' => max(0, (int) ($own['damaged'][$itemName] ?? 0)),
+                'missing' => $missing,
+                'accounted_by_others' => $accountedByOthers,
+                'max_accountable' => $maxAccountable,
+                'outstanding' => max(0, $maxAccountable - $returned - $missing),
+            ];
+        }
+
+        return $result;
     }
 
     private function isAllEquipmentReturned(array $returnedItems): bool

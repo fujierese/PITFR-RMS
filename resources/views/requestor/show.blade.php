@@ -80,40 +80,13 @@
     }
     $hasAdditionalEquipment = $additionalEquipmentItems !== [] || $request->providedEquipmentNeedsReview();
     $returnOutstandingQuantities = $request->getEquipmentReturnOutstandingQuantities();
+    // FIX-003-DEC11: the form lists only equipment issued on this reservation that is assigned to this
+    // custodian and still has units outstanding (issued - returned - missing), keyed by equipment ID.
     $returnFormItems = [];
+    $returnableForCustodian = [];
     if ($currentUser && $currentUser->isCustodianEquipment()) {
-        $custodianId = (string) $currentUser->id;
-        $custodianRecords = $request->equipment_returned_items ?? [];
-        $custodianReturnRecord = $custodianRecords[$custodianId] ?? [];
-        foreach ($request->getAssignedEquipmentForCustodian((int) $currentUser->id) as $itemName => $assignedQuantity) {
-            if (! array_key_exists($itemName, $additionalEquipmentQuantities)) {
-                continue;
-            }
-
-            $otherAccounted = 0;
-            foreach ($custodianRecords as $otherCustodianId => $record) {
-                if ((string) $otherCustodianId === $custodianId || ! is_array($record)) {
-                    continue;
-                }
-                $otherAccounted += (int) ($record['equipment'][$itemName] ?? 0)
-                    + (int) ($record['missing'][$itemName] ?? 0);
-            }
-
-            $returned = (int) ($custodianReturnRecord['equipment'][$itemName] ?? 0);
-            $damaged = (int) ($custodianReturnRecord['damaged'][$itemName] ?? 0);
-            $missing = (int) ($custodianReturnRecord['missing'][$itemName] ?? 0);
-            $maximumAccountable = max(0, (int) $assignedQuantity - $otherAccounted);
-            if (max(0, $maximumAccountable - $returned - $missing) === 0) {
-                continue;
-            }
-
-            $returnFormItems[$itemName] = [
-                'returned' => $returned,
-                'damaged' => $damaged,
-                'missing' => $missing,
-                'max_accountable' => $maximumAccountable,
-            ];
-        }
+        $returnableForCustodian = $request->getReturnableEquipmentForCustodian((int) $currentUser->id);
+        $returnFormItems = array_filter($returnableForCustodian, fn (array $item): bool => $item['outstanding'] > 0);
     }
     $canRecordEquipmentReturn = $currentUser
         && $currentUser->isCustodianEquipment()
@@ -697,43 +670,48 @@
 
                 @if($canRecordEquipmentReturn && $returnFormItems !== [])
                     @can('returnEquipment', $request)
-                        <form method="POST" action="{{ route('custodian.return', $request->id) }}" class="mt-5 rounded-2xl border border-amber-200 bg-white p-4">
+                        <form method="POST" action="{{ route('custodian.return', $request->id) }}" class="mt-5 rounded-2xl border border-amber-200 bg-white p-4" data-return-record-form data-show-loading="true">
                             @csrf
                             <h3 class="font-semibold text-slate-900">Record equipment return</h3>
-                            <p class="mt-1 text-sm text-slate-600">Enter cumulative quantities for the equipment assigned to you. You can submit a partial return and update it later.</p>
+                            <p class="mt-1 text-sm text-slate-600">Only equipment issued on this reservation and assigned to you is listed. Enter cumulative quantities; you can save a partial return and update it later.</p>
                             @if(isset($errors) && $errors->has('return'))
-                                <p class="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ $errors->first('return') }}</p>
+                                <p class="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert">{{ $errors->first('return') }}</p>
                             @endif
                             <div class="mt-4 space-y-4">
-                                @foreach($returnFormItems as $itemName => $item)
+                                @foreach($returnFormItems as $equipmentId => $item)
                                     @php
                                         $maxReturned = max($item['returned'], $item['max_accountable'] - $item['missing']);
                                         $maxMissing = max($item['missing'], $item['max_accountable'] - $item['returned']);
                                     @endphp
-                                    <fieldset class="rounded-xl border border-slate-200 p-3">
-                                        <legend class="px-1 text-sm font-semibold text-slate-800">{{ $itemName }}</legend>
+                                    <fieldset class="rounded-xl border border-slate-200 p-3" data-return-item="{{ $equipmentId }}">
+                                        <legend class="px-1 text-sm font-semibold text-slate-800">{{ $item['name'] }}</legend>
+                                        <dl class="mb-3 grid grid-cols-3 gap-2 text-center text-xs">
+                                            <div class="rounded-lg bg-slate-50 px-2 py-1.5"><dt class="text-slate-500">Issued</dt><dd class="text-sm font-semibold text-slate-900">{{ $item['issued'] }}</dd></div>
+                                            <div class="rounded-lg bg-slate-50 px-2 py-1.5"><dt class="text-slate-500">Already accounted</dt><dd class="text-sm font-semibold text-slate-900">{{ $item['issued'] - $item['max_accountable'] + $item['returned'] + $item['missing'] }}</dd></div>
+                                            <div class="rounded-lg bg-amber-50 px-2 py-1.5 ring-1 ring-amber-200"><dt class="text-amber-800">Available to return</dt><dd class="text-sm font-semibold text-amber-950" data-available-to-return>{{ $item['outstanding'] }}</dd></div>
+                                        </dl>
                                         <div class="grid gap-3 sm:grid-cols-3">
                                             <label class="text-xs font-medium text-slate-600">
-                                                Returned (cumulative)
-                                                <input type="number" name="equipment[{{ $itemName }}]" min="{{ $item['returned'] }}" max="{{ $maxReturned }}" value="{{ old('equipment.' . $itemName, $item['returned']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                                Returned (cumulative, {{ $item['returned'] }}–{{ $maxReturned }})
+                                                <input type="number" name="equipment[{{ $equipmentId }}]" min="{{ $item['returned'] }}" max="{{ $maxReturned }}" step="1" value="{{ old('equipment.' . $equipmentId, $item['returned']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
                                             </label>
                                             <label class="text-xs font-medium text-slate-600">
                                                 Damaged (included above)
-                                                <input type="number" name="damaged_quantity[{{ $itemName }}]" min="{{ $item['damaged'] }}" max="{{ $maxReturned }}" value="{{ old('damaged_quantity.' . $itemName, $item['damaged']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                                <input type="number" name="damaged_quantity[{{ $equipmentId }}]" min="{{ $item['damaged'] }}" max="{{ $maxReturned }}" step="1" value="{{ old('damaged_quantity.' . $equipmentId, $item['damaged']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
                                             </label>
                                             <label class="text-xs font-medium text-slate-600">
-                                                Missing (cumulative)
-                                                <input type="number" name="missing_quantity[{{ $itemName }}]" min="{{ $item['missing'] }}" max="{{ $maxMissing }}" value="{{ old('missing_quantity.' . $itemName, $item['missing']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                                Missing (cumulative, {{ $item['missing'] }}–{{ $maxMissing }})
+                                                <input type="number" name="missing_quantity[{{ $equipmentId }}]" min="{{ $item['missing'] }}" max="{{ $maxMissing }}" step="1" value="{{ old('missing_quantity.' . $equipmentId, $item['missing']) }}" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
                                             </label>
                                         </div>
                                         <div class="mt-3 grid gap-3 sm:grid-cols-2">
                                             <label class="text-xs font-medium text-slate-600">
                                                 Damage remarks
-                                                <input type="text" name="damage_remarks[{{ $itemName }}]" value="{{ old('damage_remarks.' . $itemName) }}" maxlength="500" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                                <input type="text" name="damage_remarks[{{ $equipmentId }}]" value="{{ old('damage_remarks.' . $equipmentId) }}" maxlength="500" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
                                             </label>
                                             <label class="text-xs font-medium text-slate-600">
                                                 Missing-item remarks
-                                                <input type="text" name="missing_remarks[{{ $itemName }}]" value="{{ old('missing_remarks.' . $itemName) }}" maxlength="500" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
+                                                <input type="text" name="missing_remarks[{{ $equipmentId }}]" value="{{ old('missing_remarks.' . $equipmentId) }}" maxlength="500" class="mt-1 w-full rounded-lg border-slate-300 text-sm">
                                             </label>
                                         </div>
                                     </fieldset>
@@ -743,11 +721,13 @@
                                 Notes
                                 <textarea name="notes" rows="2" maxlength="500" class="mt-1 w-full rounded-lg border-slate-300 text-sm">{{ old('notes') }}</textarea>
                             </label>
-                            <button type="submit" class="mt-4 inline-flex items-center rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800">Save return record</button>
+                            <button type="submit" class="mt-4 inline-flex items-center rounded-full bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60">Save return record</button>
                         </form>
                     @endcan
+                @elseif($canRecordEquipmentReturn && $returnableForCustodian !== [])
+                    <p class="mt-3 text-sm text-amber-900" data-nothing-to-return>Everything issued to you on this reservation has been returned or recorded as missing. Nothing remains to return.</p>
                 @elseif($canRecordEquipmentReturn)
-                    <p class="mt-3 text-sm text-amber-900">The remaining equipment is assigned to another custodian.</p>
+                    <p class="mt-3 text-sm text-amber-900">The equipment issued on this reservation is assigned to another custodian.</p>
                 @endif
             </section>
         @endif

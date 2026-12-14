@@ -148,7 +148,7 @@ class InventoryConsistencyTest extends TestCase
                 ->get(route('request.show', $request))
                 ->assertOk()
                 ->assertSee('Record equipment return')
-                ->assertSee('equipment[Return Workflow Projector]', false);
+                ->assertSee('equipment[' . $equipment->id . ']', false);
 
             $this->post(route('custodian.return', $request), [
                 'equipment' => ['Return Workflow Projector' => 1],

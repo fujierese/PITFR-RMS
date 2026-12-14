@@ -758,7 +758,53 @@ class CustodianController extends Controller
         return view('custodian.equipment', [
             'user' => $user,
             'equipment' => $equipment,
+            'outstandingReturns' => $this->outstandingReturnsByEquipment($user, $equipment),
         ]);
+    }
+
+    /**
+     * FIX-003-DEC11: for each equipment item, the ended, approved reservations on which units issued
+     * to this custodian are still outstanding (issued - returned - missing). Returns are always
+     * recorded against a reservation; general inventory availability is never used as the limit.
+     *
+     * @return array<int, list<array{request: FacilityRequest, item: array<string, mixed>}>>
+     */
+    private function outstandingReturnsByEquipment(User $user, $equipment): array
+    {
+        if ($equipment->isEmpty()) {
+            return [];
+        }
+
+        $requests = FacilityRequest::query()
+            ->where('status', 'approved')
+            ->where('equipment_status', 'approved')
+            ->where(fn ($query) => $query->whereNull('equipment_returned_status')
+                ->orWhereNotIn('equipment_returned_status', ['returned', 'fulfilled']))
+            ->where(function ($query) use ($equipment) {
+                foreach ($equipment as $item) {
+                    $query->orWhere(fn ($subQuery) => $subQuery->matchesEquipment($item->name));
+                }
+            })
+            ->orderBy('end_date')
+            ->get();
+
+        $result = [];
+        foreach ($requests as $facilityRequest) {
+            try {
+                if (now()->lt($facilityRequest->getReservationLifecycleEndDateTime())) {
+                    continue;
+                }
+            } catch (\Throwable) {
+                continue;
+            }
+            foreach ($facilityRequest->getReturnableEquipmentForCustodian((int) $user->id) as $equipmentId => $item) {
+                if ($item['outstanding'] > 0) {
+                    $result[$equipmentId][] = ['request' => $facilityRequest, 'item' => $item];
+                }
+            }
+        }
+
+        return $result;
     }
 
     public function assignments()
@@ -965,52 +1011,91 @@ class CustodianController extends Controller
      */
     public function submitEquipmentReturn(Request $request, Equipment $equipment)
     {
+        /** @var User $user */
         $user = Auth::user();
-        
+
         // Verify authorization: user must be equipment custodian AND equipment must be assigned to user
         abort_unless($user->isCustodianEquipment() && $equipment->custodian_id === $user->id, 403);
 
-        // Validate return data
-        $validated = $request->validate([
-            'quantity_returned' => ['required', 'integer', 'min:1', 'max:' . ($equipment->quantity - $equipment->quantity_available)],
+        // FIX-003-DEC11: a return is recorded against one reservation. The limit is that reservation's
+        // outstanding issued quantity (issued - returned - missing), not "Total - Available" inventory.
+        $errorBag = 'return_' . $equipment->id;
+        $validated = $request->validateWithBag($errorBag, [
+            'facility_request_id' => ['required', 'integer'],
+            'quantity_returned' => ['required', 'integer', 'min:1'],
             'condition' => ['required', 'in:good,acceptable,poor'],
             'remarks' => ['nullable', 'string', 'max:500'],
+        ], [
+            'facility_request_id.required' => 'Choose the reservation the equipment is being returned from.',
+            'quantity_returned.min' => 'Enter a return quantity of at least 1.',
         ]);
 
-        // Update equipment quantity available
-        $old_quantity_available = $equipment->quantity_available;
-        $equipment->quantity_available += $validated['quantity_returned'];
-        $equipment->save();
+        $facilityRequest = FacilityRequest::find($validated['facility_request_id']);
+        if (! $facilityRequest) {
+            return back()->withErrors(['quantity_returned' => 'That reservation could not be found.'], $errorBag)->withInput();
+        }
+        $this->authorize('returnEquipment', $facilityRequest);
+        $quantity = (int) $validated['quantity_returned'];
 
-        // Record return in audit log
-        \App\Models\AuditLog::create([
-            'actor_id' => $user->id,
-            'action' => 'equipment_returned',
-            'details' => "Equipment '{$equipment->name}' returned by Custodian {$user->name}",
-            'new_values' => [
-                'equipment_id' => $equipment->id,
-                'equipment_name' => $equipment->name,
-                'quantity_returned' => $validated['quantity_returned'],
-                'condition' => $validated['condition'],
-                'remarks' => $validated['remarks'] ?? null,
-                'quantity_available_before' => $old_quantity_available,
-                'quantity_available_after' => $equipment->quantity_available,
-            ],
-        ]);
+        try {
+            [$facilityRequest, $before, $after] = DB::transaction(function () use ($facilityRequest, $equipment, $user, $validated, $quantity) {
+                $locked = FacilityRequest::whereKey($facilityRequest->id)->lockForUpdate()->firstOrFail();
+                $item = $locked->getReturnableEquipmentForCustodian((int) $user->id)[(int) $equipment->id] ?? null;
+                if (! $item) {
+                    throw new \InvalidArgumentException("{$equipment->name} was not issued to you on reservation {$locked->control_number}.");
+                }
+                if ($item['outstanding'] <= 0) {
+                    throw new \InvalidArgumentException("Nothing remains to return: all {$item['issued']} {$equipment->name} issued on {$locked->control_number} are already returned or recorded as missing.");
+                }
+                if ($quantity > $item['outstanding']) {
+                    throw new \InvalidArgumentException("Only {$item['outstanding']} {$equipment->name} can still be returned on {$locked->control_number} ({$item['issued']} issued).");
+                }
+
+                $before = (int) Equipment::whereKey($equipment->id)->value('quantity_available');
+                $notes = trim('Condition: ' . ucfirst($validated['condition']) . '. ' . ($validated['remarks'] ?? ''));
+                $locked->markEquipmentReturned((int) $user->id, [(int) $equipment->id => $item['returned'] + $quantity], $notes);
+                $after = (int) Equipment::whereKey($equipment->id)->value('quantity_available');
+
+                \App\Models\AuditLog::create([
+                    'actor_id' => $user->id,
+                    'action' => 'equipment_returned',
+                    'details' => "Equipment '{$equipment->name}' returned by Custodian {$user->name} for {$locked->control_number}",
+                    'new_values' => [
+                        'equipment_id' => $equipment->id,
+                        'equipment_name' => $equipment->name,
+                        'facility_request_id' => $locked->id,
+                        'control_number' => $locked->control_number,
+                        'quantity_returned' => $quantity,
+                        'condition' => $validated['condition'],
+                        'remarks' => $validated['remarks'] ?? null,
+                        'quantity_available_before' => $before,
+                        'quantity_available_after' => $after,
+                    ],
+                ]);
+
+                return [$locked, $before, $after];
+            });
+        } catch (\Exception $e) {
+            return back()->withErrors(['quantity_returned' => $e->getMessage()], $errorBag)->withInput();
+        }
 
         // Send notifications to admin/supply office users
-        $adminUsers = \App\Models\User::whereIn('role', ['admin', 'supply-office'])->get();
-        foreach ($adminUsers as $admin) {
-            $admin->notify(new \App\Notifications\EquipmentReturned(
-                $equipment,
-                $user,
-                $validated['quantity_returned'],
-                $validated['condition'],
-                $validated['remarks'] ?? null
-            ));
+        try {
+            $adminUsers = User::whereIn('role', ['admin', 'supply-office'])->get();
+            foreach ($adminUsers as $admin) {
+                $admin->notify(new \App\Notifications\EquipmentReturned(
+                    $equipment->fresh(),
+                    $user,
+                    $quantity,
+                    $validated['condition'],
+                    $validated['remarks'] ?? null
+                ));
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Failed to notify admins of equipment return: ' . $e->getMessage());
         }
 
         return redirect()->route('custodian.equipment')
-                       ->with('success', "Equipment returned successfully. Quantity available updated.");
+                       ->with('success', "{$quantity} {$equipment->name} returned for {$facilityRequest->control_number}. Available quantity: {$before} → {$after}.");
     }
 }
