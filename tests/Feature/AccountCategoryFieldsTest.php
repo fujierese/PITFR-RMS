@@ -104,7 +104,7 @@ class AccountCategoryFieldsTest extends TestCase
         // FIX-02-DEC: the Supply Office is not the organization authority.
         $this->actingAs($this->supply)->get(route('organization-authorizations.index'))->assertForbidden();
         $this->actingAs($this->supply)->post(route('organization-authorizations.decide', $user), ['decision' => 'authorize', 'valid_until' => now()->addMonths(6)->toDateString()])->assertForbidden();
-        $this->actingAs($user)->get(route('organization-authorizations.document', $user))->assertForbidden();
+        $this->actingAs($user->fresh())->get(route('organization-authorizations.document', $user))->assertForbidden();
 
         $authority = User::factory()->create(['role' => 'custodian']);
         $authority->forceFill(['org_authority' => true])->save();

@@ -302,10 +302,12 @@ class AuthFlowTest extends TestCase
             'email_verified_at' => null,
             'office_or_organization' => 'External Company',
             'organization_type' => 'Private Organization',
-        ])->assertRedirect(route('requestor.index'));
+        ])->assertRedirect(route('login'));
 
         $registered = User::where('username', 'new-outsider@example.com')->firstOrFail();
-        $this->assertAuthenticatedAs($registered);
+        // DEC15-005: the new account waits for Account Verification before it can sign in.
+        $this->assertGuest();
+        $this->assertSame('pending', $registered->verification_status);
         $this->assertSame('requestor', $registered->role);
         $this->assertSame('outsider', $registered->requestor_type);
         $this->assertSame('new-google-user-456', $registered->google_id);

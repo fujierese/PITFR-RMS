@@ -72,9 +72,50 @@ class AuthController extends Controller
             $request->session()->put('registration_user_id', $user->id);
             return redirect()->route('register.verify');
         }
+        // DEC15-005: an account that is not verified by the Supply Office cannot sign in.
+        if ($user->isLoginBlockedByVerification()) {
+            return $this->unverifiedLoginResponse($request, $user);
+        }
 
         $request->session()->regenerate();
         return $this->redirectByRole(Auth::user()->role);
+    }
+
+    /**
+     * DEC15-005: refuses sign-in for an unverified applicant. The identity is already proven
+     * (password or Google), so an applicant asked for another document (or rejected) gets a
+     * new secure resubmission link by email; a pending one is told to wait for the review.
+     */
+    private function unverifiedLoginResponse(Request $request, User $user)
+    {
+        if (Auth::check()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        if (! in_array($user->verification_status, \App\Support\VerificationResubmission::OPEN_STATUSES, true)) {
+            return redirect()->route('login')->withErrors(['email' => 'Your account is pending verification by the Supply Office. You can sign in after your account is approved; we will email you the result.']);
+        }
+
+        $recentlySent = $user->verification_resubmit_expires_at
+            && $user->verification_resubmit_expires_at->copy()->subHours(\App\Support\VerificationResubmission::LIFETIME_HOURS)->gt(now()->subMinutes(10));
+        if (! $recentlySent && ($url = \App\Support\VerificationResubmission::issue($user))) {
+            try {
+                $user->notify(new \App\Notifications\AccountVerificationDecision(
+                    $user->verification_status === 'rejected' ? 'reject' : 'request_documents',
+                    $user->verification_note,
+                    $user->claimed_requestor_type,
+                    $url,
+                ));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return redirect()->route('login')->withErrors(['email' => $user->verification_status === 'rejected'
+            ? 'Your account is not verified, so you cannot sign in. We emailed you a secure link to submit new documents.'
+            : 'Your account is not verified yet, so you cannot sign in. The Supply Office needs another document; we emailed you a secure link to upload it.']);
     }
 
     public function showRegister(Request $request)
@@ -155,6 +196,10 @@ class AuthController extends Controller
                 return redirect()->route('login')->withErrors(['username' => 'This PITFR account must complete initial password setup before Google sign-in is available.']);
             }
 
+            if ($existing->isLoginBlockedByVerification()) {
+                return $this->unverifiedLoginResponse($request, $existing);
+            }
+
             Auth::login($existing);
             return $this->redirectByRole($existing->role);
         }
@@ -182,6 +227,9 @@ class AuthController extends Controller
             }
 
             $existing->forceFill(['google_id' => $googleId, 'email_verified_at' => $existing->email_verified_at ?: now()])->save();
+            if ($existing->isLoginBlockedByVerification()) {
+                return $this->unverifiedLoginResponse($request, $existing);
+            }
             Auth::login($existing);
             return $this->redirectByRole($existing->role);
         }
@@ -564,6 +612,10 @@ class AuthController extends Controller
 
         if ($isGoogleRegistration) {
             $request->session()->forget(['google_registration_profile', 'google_registration_type']);
+            // DEC15-005: a new account waits for Account Verification before it can sign in.
+            if ($user->isLoginBlockedByVerification()) {
+                return redirect()->route('login')->with('status', 'Your account was created. It is now waiting for Account Verification by the Supply Office. We will email you when it is approved; you can sign in then.');
+            }
             Auth::login($user);
             return redirect()->route('requestor.index');
         }
@@ -629,6 +681,10 @@ class AuthController extends Controller
         // the account; only the Supply Office review of the documents does.
         $request->session()->forget('registration_user_id');
         $this->recordUserAudit(null, $user, 'email_verified', 'Email address verified with the registration code.', [], ['email_verified_at' => (string) $user->email_verified_at]);
+        // DEC15-005: confirming the email does not grant sign-in; the Supply Office must verify the account.
+        if ($user->isLoginBlockedByVerification()) {
+            return redirect()->route('login')->with('status', 'Your email has been verified. Your account is now waiting for Account Verification by the Supply Office. We will email you when it is approved; you can sign in then.');
+        }
         Auth::login($user);
         $request->session()->regenerate();
 

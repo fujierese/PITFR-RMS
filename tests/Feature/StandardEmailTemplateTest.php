@@ -71,8 +71,9 @@ class StandardEmailTemplateTest extends TestCase
 
             return $n->decision === 'request_documents'
                 && in_array('mail', $channels, true)
-                && str_contains($mail->subject, 'Additional Documents Needed')
-                && str_contains(implode(' ', $mail->introLines), 'Upload a clearer photo of your ID.');
+                && str_contains($mail->subject, 'Additional Document Required')
+                && str_contains(implode(' ', $mail->introLines), 'Upload a clearer photo of your ID.')
+                && str_contains((string) $mail->actionUrl, '/account-verification/resubmit/');
         });
     }
 }

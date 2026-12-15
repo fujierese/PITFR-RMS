@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Support\AccountVerificationDocuments as Documents;
+use App\Support\VerificationResubmission as Resubmission;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,16 +16,17 @@ use Illuminate\Support\Str;
  * Identity and Affiliation Verification (combined review). The Supply Office sees the ID
  * and the COR / proof of affiliation together and makes ONE decision:
  *   Approve Account                — identity and affiliation verified, category applied
- *   Request Additional Documents   — account stays pending; the requestor uploads again
+ *   Request Another Document       — Additional Document Required; a secure single-use link
+ *                                    lets the applicant upload a replacement (DEC15-005)
  *   Reject Application             — reason required
- * The files are deleted after every decision; the types, period, result, reviewer and
- * time are kept in the account and the audit log.
+ * The files are deleted after approval or rejection; replaced files are kept as superseded.
+ * The types, period, result, reviewer and time are kept in the account and the audit log.
  */
 class AccountVerificationController extends Controller
 {
     public const DECISION_ACTIONS = [
         'user_verified' => 'Approved',
-        'user_verification_documents_requested' => 'Additional documents requested',
+        'user_verification_documents_requested' => 'Another document requested',
         'user_verification_rejected' => 'Rejected',
     ];
 
@@ -36,6 +38,7 @@ class AccountVerificationController extends Controller
         $pending = User::query()
             ->emailConfirmed()
             ->where('verification_status', 'pending')
+            ->when(Resubmission::enabled(), fn ($query) => $query->with(['verificationDocuments' => fn ($documents) => $documents->latest('superseded_at')]))
             ->orderBy('verification_submitted_at')
             ->get();
 
@@ -76,6 +79,28 @@ class AccountVerificationController extends Controller
         abort_if($user->isAwaitingEmailVerification(), 404);
 
         return $this->stream($user, 'verification_affiliation_file', 'verification_affiliation_viewed', 'Viewed the uploaded affiliation document for account verification.');
+    }
+
+    /** DEC15-005: an earlier (superseded) upload of the applicant; every view is logged. */
+    public function previousFile(User $user, \App\Models\AccountVerificationDocument $document)
+    {
+        abort_unless(Resubmission::enabled() && $document->user_id === $user->id, 404);
+        abort_unless(Storage::disk('local')->exists($document->file_path), 404);
+
+        AuditLog::create([
+            'actor_id' => Auth::user()->id,
+            'target_user_id' => $user->id,
+            'action' => 'verification_superseded_document_viewed',
+            'details' => 'Viewed a superseded ' . $document->kind . ' document for account verification.',
+            'old_values' => [],
+            'new_values' => [],
+        ]);
+
+        return Storage::disk('local')->response($document->file_path, null, [
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Disposition' => 'inline',
+        ]);
     }
 
     private function stream(User $user, string $column, string $action, string $details)
@@ -127,7 +152,10 @@ class AccountVerificationController extends Controller
                 return ['state' => 'blocked', 'message' => $problem];
             }
 
-            $files = [$locked->verification_id_file, Documents::enabled() ? $locked->verification_affiliation_file : null];
+            // DEC15-005: after "Request Another Document" the files are kept until the applicant
+            // replaces them (then marked superseded); approval and rejection still delete them.
+            $keepFiles = $data['decision'] === 'request_documents' && Resubmission::enabled();
+            $files = $keepFiles ? [] : [$locked->verification_id_file, Documents::enabled() ? $locked->verification_affiliation_file : null];
             $old = ['requestor_type' => $locked->requestor_type, 'verification_status' => $locked->verification_status];
             $reason = Str::limit(trim((string) ($data['reason'] ?? '')), 500, '');
 
@@ -142,11 +170,17 @@ class AccountVerificationController extends Controller
                 'request_documents' => ['verification_status' => 'documents_requested', 'verification_note' => $reason],
                 default => ['verification_status' => 'rejected', 'verification_note' => $reason],
             });
-            $locked->forceFill(['verification_id_file' => null, 'verified_at' => now(), 'verified_by_id' => $actor->id]);
-            if (Documents::enabled()) {
-                $locked->forceFill(['verification_affiliation_file' => null]);
+            $locked->forceFill(['verified_at' => now(), 'verified_by_id' => $actor->id] + Resubmission::clearedColumns());
+            if (! $keepFiles) {
+                $locked->forceFill(['verification_id_file' => null]);
+                if (Documents::enabled()) {
+                    $locked->forceFill(['verification_affiliation_file' => null]);
+                }
             }
             $locked->save();
+            // DEC15-005: a secure single-use link lets the applicant send replacement documents
+            // without signing in (unverified accounts cannot sign in).
+            $resubmitUrl = $data['decision'] === 'approve' ? null : Resubmission::issue($locked);
 
             // FIX-07: a verified faculty adviser is linked to the organization they advise.
             // A student's organization POSITION is verified separately (decideOrganization);
@@ -187,14 +221,14 @@ class AccountVerificationController extends Controller
                 },
                 'details' => match ($data['decision']) {
                     'approve' => 'Identity and affiliation verified: ' . $documents . '; category ' . $locked->requestor_type . '. Documents deleted.',
-                    'request_documents' => 'Additional documents requested: ' . $reason . ' (reviewed ' . $documents . '). Documents deleted.',
+                    'request_documents' => 'Another document requested: ' . $reason . ' (reviewed ' . $documents . '). ' . ($keepFiles ? 'Documents kept until replaced; secure resubmission link sent.' : 'Documents deleted.'),
                     default => 'Application rejected: ' . $reason . ' (reviewed ' . $documents . '). Documents deleted.',
                 },
                 'old_values' => $old,
                 'new_values' => ['requestor_type' => $locked->requestor_type, 'verification_status' => $locked->verification_status],
             ]);
 
-            return ['state' => 'done', 'files' => $files];
+            return ['state' => 'done', 'files' => $files, 'resubmitUrl' => $resubmitUrl];
         });
 
         if ($outcome['state'] === 'stale') {
@@ -212,6 +246,7 @@ class AccountVerificationController extends Controller
                 $data['decision'],
                 trim((string) ($data['reason'] ?? '')) ?: null,
                 $fresh->requestor_type,
+                $outcome['resubmitUrl'] ?? null,
             ));
         } catch (\Throwable $exception) {
             report($exception);
@@ -219,7 +254,7 @@ class AccountVerificationController extends Controller
 
         return back()->with('success', match ($data['decision']) {
             'approve' => "{$user->name}'s account is approved. The documents were deleted.",
-            'request_documents' => "Additional documents were requested from {$user->name}. The account stays pending.",
+            'request_documents' => "Another document was requested from {$user->name}. The account is now Additional Document Required, and a secure upload link was emailed.",
             default => "{$user->name}'s application was rejected.",
         });
     }

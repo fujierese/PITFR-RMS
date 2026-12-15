@@ -330,7 +330,7 @@ class RegistrationFormTest extends TestCase
         $this->assertStringStartsWith('https://accounts.google.com/o/oauth2/auth', $response->getTargetUrl());
     }
 
-    public function test_valid_otp_verifies_account_and_logs_user_in(): void
+    public function test_valid_otp_verifies_the_email_but_waits_for_account_verification(): void
     {
         $data = $this->studentData();
         $this->post(route('register.post'), $data);
@@ -339,8 +339,9 @@ class RegistrationFormTest extends TestCase
 
         $response = $this->post(route('register.verify.post'), ['otp' => $mail->otp]);
 
-        $response->assertRedirect(route('requestor.index'));
-        $this->assertAuthenticatedAs($user);
+        // DEC15-005: the account waits for the Supply Office before it can sign in.
+        $response->assertRedirect(route('login'))->assertSessionHas('status');
+        $this->assertGuest();
         $this->assertNotNull($user->fresh()->email_verified_at);
         $this->assertNull($user->fresh()->otp_hash);
     }

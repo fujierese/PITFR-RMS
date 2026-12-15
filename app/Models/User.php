@@ -223,7 +223,7 @@ class User extends Authenticatable implements CanResetPassword
         $this->attributes['suffix'] = $suffix !== '' ? $suffix : null;
     }
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'verification_resubmit_token'];
 
     protected function casts(): array
     {
@@ -231,6 +231,7 @@ class User extends Authenticatable implements CanResetPassword
             'email_verified_at' => 'datetime',
             'org_authority' => 'boolean',
             'otp_expires_at' => 'datetime',
+            'verification_resubmit_expires_at' => 'datetime',
             'otp_last_sent_at' => 'datetime',
             'notification_preferences' => 'array',
             'additional_roles' => 'array',
@@ -285,11 +286,23 @@ class User extends Authenticatable implements CanResetPassword
     {
         return match ($this->verification_status ?? 'verified') {
             'verified' => 'Verified',
-            'pending' => 'Pending review',
-            'documents_requested' => 'Additional documents requested',
+            'pending' => 'Pending Verification',
+            'documents_requested' => 'Additional Document Required',
             'rejected' => 'Rejected — please upload again',
             default => 'Unverified',
         };
+    }
+
+    /** DEC15-005: an applicant whose account is not verified cannot sign in to the system. */
+    public function isLoginBlockedByVerification(): bool
+    {
+        return $this->role === 'requestor' && self::verificationEnabled() && ! $this->isVerified();
+    }
+
+    /** DEC15-005: earlier verification uploads kept after a replacement (audit). */
+    public function verificationDocuments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(AccountVerificationDocument::class);
     }
 
     public function verificationIdTypeLabel(): ?string

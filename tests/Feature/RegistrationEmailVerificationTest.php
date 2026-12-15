@@ -73,7 +73,9 @@ class RegistrationEmailVerificationTest extends TestCase
         auth()->logout();
         $this->withSession(['registration_user_id' => $account->id])
             ->post(route('register.verify.post'), ['otp' => $this->lastCode()])
-            ->assertRedirect(route('requestor.index'));
+            ->assertRedirect(route('login'));
+        // DEC15-005: verifying the email does not sign in an unverified account.
+        $this->assertGuest();
 
         $account->refresh();
         $this->assertNotNull($account->email_verified_at);
@@ -166,7 +168,7 @@ class RegistrationEmailVerificationTest extends TestCase
         if ($newCode !== $oldCode) {
             $this->post(route('register.verify.post'), ['otp' => $oldCode])->assertSessionHasErrors('otp');
         }
-        $this->post(route('register.verify.post'), ['otp' => $newCode])->assertRedirect(route('requestor.index'));
+        $this->post(route('register.verify.post'), ['otp' => $newCode])->assertRedirect(route('login'));
         $this->assertNotNull($account->fresh()->email_verified_at);
     }
 

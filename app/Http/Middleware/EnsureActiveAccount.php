@@ -52,6 +52,26 @@ class EnsureActiveAccount
             return redirect()->route('register.verify');
         }
 
+        // DEC15-005: an applicant not yet verified by the Supply Office has no system access,
+        // also for a session or token that existed before this rule.
+        if ($user && method_exists($user, 'isLoginBlockedByVerification') && $user->isLoginBlockedByVerification()) {
+            if ($token = $user->currentAccessToken()) {
+                $token->delete();
+            }
+            if ($request->is('api/*')) {
+                return response()->json(['message' => 'This account is waiting for Account Verification.'], 403);
+            }
+            if ($request->hasSession()) {
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+            }
+
+            return redirect()
+                ->route('login')
+                ->withErrors(['email' => 'Your account is pending verification by the Supply Office. You can sign in after your account is approved.']);
+        }
+
         return $next($request);
     }
 }

@@ -88,6 +88,9 @@ Route::get('/register/verify', [AuthController::class, 'showVerify'])->name('reg
 // DEC15-001: the code itself allows 5 attempts; the route limit only stops floods.
 Route::post('/register/verify', [AuthController::class, 'verify'])->middleware('throttle:10,1')->name('register.verify.post');
 Route::post('/register/verify/resend', [AuthController::class, 'resendOtp'])->name('register.verify.resend');
+// DEC15-005: secure document resubmission through the emailed single-use link (no sign-in).
+Route::get('/account-verification/resubmit/{token}', [\App\Http\Controllers\VerificationResubmissionController::class, 'show'])->middleware('throttle:30,1')->name('verification.resubmit');
+Route::post('/account-verification/resubmit/{token}', [\App\Http\Controllers\VerificationResubmissionController::class, 'store'])->middleware('throttle:10,1')->name('verification.resubmit.store');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 // FIX-04: the host's security check can reload a POST as GET. Logging out still needs
 // POST + CSRF: this page sends that form for the user instead of showing "405".
@@ -152,6 +155,7 @@ Route::middleware(['auth', 'role:admin,supply_office'])->prefix('supply-office')
     Route::get('/verifications', [\App\Http\Controllers\AccountVerificationController::class, 'index'])->name('supply-office.verifications');
     Route::get('/verifications/{user}/id', [\App\Http\Controllers\AccountVerificationController::class, 'file'])->name('supply-office.verifications.file');
     Route::get('/verifications/{user}/affiliation', [\App\Http\Controllers\AccountVerificationController::class, 'affiliationFile'])->name('supply-office.verifications.affiliation-file');
+    Route::get('/verifications/{user}/previous/{document}', [\App\Http\Controllers\AccountVerificationController::class, 'previousFile'])->name('supply-office.verifications.previous-file');
     Route::post('/verifications/{user}', [\App\Http\Controllers\AccountVerificationController::class, 'decide'])->name('supply-office.verifications.decide');
     Route::post('/requests/availability-review', [SupplyOfficeController::class, 'reviewAvailability'])->name('supply-office.requests.availability-review');
     Route::post('/requests/{facilityRequest}/cancellation-review', [SupplyOfficeController::class, 'reviewCancellation'])->name('supply-office.requests.cancellation-review');

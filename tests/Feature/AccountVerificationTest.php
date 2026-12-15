@@ -162,7 +162,9 @@ class AccountVerificationTest extends TestCase
             $otp = $mail->otp;
             return true;
         });
-        $this->post(route('register.verify.post'), ['otp' => $otp])->assertRedirect(route('requestor.index'));
+        // DEC15-005: verifying the email does not sign the applicant in.
+        $this->post(route('register.verify.post'), ['otp' => $otp])->assertRedirect(route('login'));
+        $this->assertGuest();
 
         $user = User::where('username', 'ana.reyes@pit.edu.ph')->firstOrFail();
         $this->assertSame('outsider', $user->requestor_type);
@@ -179,7 +181,7 @@ class AccountVerificationTest extends TestCase
         $this->actingAs($supply)->get(route('supply-office.verifications'))
             ->assertOk()->assertSee($requester->name)->assertSee('PIT Student ID')
             ->assertSee('Current Certificate of Registration (COR)')
-            ->assertSee('Approve Account')->assertSee('Request Additional Documents')->assertSee('Reject Application');
+            ->assertSee('Approve Account')->assertSee('Request Another Document')->assertSee('Reject Application');
         $this->actingAs($supply)->get(route('supply-office.verifications.file', $requester))->assertOk();
         $this->actingAs($supply)->get(route('supply-office.verifications.affiliation-file', $requester))->assertOk();
         $this->assertDatabaseHas('audit_logs', ['target_user_id' => $requester->id, 'action' => 'verification_affiliation_viewed']);
@@ -241,21 +243,13 @@ class AccountVerificationTest extends TestCase
         $this->assertSame('documents_requested', $requester->verification_status);
         $this->assertSame('outsider', $requester->requestor_type);
         $this->assertFalse($requester->isVerified());
-        Storage::disk('local')->assertMissing($files[0]);
-        Storage::disk('local')->assertMissing($files[1]);
+        // DEC15-005: the documents are kept until replaced (then marked superseded).
+        Storage::disk('local')->assertExists($files[0]);
+        $this->assertNotNull($requester->verification_resubmit_token);
 
-        $this->actingAs($requester)->get(route('requestor.settings'))
-            ->assertOk()->assertSee('Identity and Affiliation Verification')
-            ->assertSee('Upload the COR for the current semester.')->assertSee('Send for review');
-
-        // The documents for the account type are required again.
-        $this->actingAs($requester)->post(route('requestor.settings.verification'), ['requestor_type' => 'student', 'verification_id_type' => 'pit_student_id'])
-            ->assertSessionHasErrors('verification_id');
-        $this->actingAs($requester)->post(route('requestor.settings.verification'), $this->studentDocuments())->assertSessionHas('success');
-        $this->assertSame('pending', $requester->fresh()->verification_status);
-
-        // While pending, nothing else can be sent.
-        $this->actingAs($requester)->post(route('requestor.settings.verification'), $this->studentDocuments())->assertSessionHas('info');
+        // DEC15-005: the applicant cannot use the system; documents are sent through the secure link.
+        $this->actingAs($requester)->get(route('requestor.settings'))->assertRedirect(route('login'));
+        $this->assertGuest();
     }
 
     public function test_rejection_needs_a_reason_and_allows_a_new_application(): void
@@ -277,15 +271,17 @@ class AccountVerificationTest extends TestCase
         Storage::disk('local')->assertMissing($file);
         $this->assertDatabaseHas('audit_logs', ['target_user_id' => $requester->id, 'action' => 'user_verification_rejected']);
 
-        $this->actingAs($requester)->get(route('requestor.settings'))
-            ->assertOk()->assertSee('Photo is blurry');
-
-        $this->actingAs($requester)->post(route('requestor.settings.verification'), [
+        // DEC15-005: a rejected applicant cannot sign in; a new application goes through the secure link.
+        $this->actingAs($requester)->get(route('requestor.settings'))->assertRedirect(route('login'));
+        $url = \App\Support\VerificationResubmission::issue($requester->fresh());
+        $this->get($url)->assertOk()->assertSee('Photo is blurry');
+        $this->post($url, [
             'requestor_type' => 'outsider',
             'verification_id_type' => 'passport',
             'verification_id' => $this->idImage('passport.jpg'),
-        ])->assertSessionHas('success');
+        ])->assertOk()->assertSee('Document submitted');
         $this->assertSame('pending', $requester->fresh()->verification_status);
+        $this->assertGuest();
     }
 
     public function test_a_decided_account_cannot_be_decided_again(): void
@@ -307,9 +303,10 @@ class AccountVerificationTest extends TestCase
 
         $this->actingAs($other)->get(route('supply-office.verifications.file', $requester))->assertForbidden();
         $this->actingAs($other)->get(route('supply-office.verifications.affiliation-file', $requester))->assertForbidden();
+        // DEC15-005: an unverified applicant has no session at all, so cannot decide either.
         $this->actingAs($requester)->post(route('supply-office.verifications.decide', $requester), [
             'decision' => 'approve', 'requestor_type' => 'student', 'documents_checked' => '1',
-        ])->assertForbidden();
+        ])->assertRedirect(route('login'));
         $this->assertSame('pending', $requester->fresh()->verification_status);
     }
 

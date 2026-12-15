@@ -26,6 +26,8 @@ class AccountVerificationDecision extends Notification implements \Illuminate\Co
         public string $decision,
         public ?string $reason = null,
         public ?string $category = null,
+        // DEC15-005: the secure single-use link for a replacement document (request_documents / reject).
+        public ?string $resubmitUrl = null,
     ) {
     }
 
@@ -39,7 +41,7 @@ class AccountVerificationDecision extends Notification implements \Illuminate\Co
     {
         return match ($this->decision) {
             'approve' => 'Account Verified',
-            'request_documents' => 'Additional Documents Needed',
+            'request_documents' => 'Additional Document Required',
             default => 'Account Verification Not Approved',
         };
     }
@@ -49,9 +51,9 @@ class AccountVerificationDecision extends Notification implements \Illuminate\Co
         $category = self::CATEGORY_LABELS[$this->category ?? ''] ?? null;
 
         return match ($this->decision) {
-            'approve' => 'Your PITFR account has been verified' . ($category ? ' as ' . $category : '') . '. The privileges for your account type now apply to your requests.',
-            'request_documents' => 'The Supply Office needs more documents to verify your account: ' . ($this->reason ?: 'see your account settings.') . ' Upload them from Account Settings to continue.',
-            default => 'The Supply Office could not verify your account. Reason: ' . ($this->reason ?: 'not given.') . ' Outsider rules apply to your requests.',
+            'approve' => 'Your PITFR account has been verified' . ($category ? ' as ' . $category : '') . '. You can now sign in, and the privileges for your account type apply to your requests.',
+            'request_documents' => 'The Supply Office needs another document to verify your account. Reason: ' . ($this->reason ?: 'not given.'),
+            default => 'The Supply Office could not verify your account. Reason: ' . ($this->reason ?: 'not given.'),
         };
     }
 
@@ -62,11 +64,28 @@ class AccountVerificationDecision extends Notification implements \Illuminate\Co
             ->greeting('Hello ' . ($notifiable->name ?? 'there') . '!')
             ->line($this->body());
 
+        $hours = \App\Support\VerificationResubmission::LIFETIME_HOURS;
+        $linkNote = 'This secure link is for you only, works once and expires in ' . $hours . ' hours. If it expires, sign in with your email and password and we will email you a new link.';
+        $pendingNote = 'Your account is still pending verification. You cannot sign in to PITFR-RMS until the Supply Office approves your account.';
+
         return match ($this->decision) {
-            'request_documents' => $mail->action('Upload Documents', route('requestor.settings')),
-            'approve' => $mail->action('Open PITFR', route('requestor.index')),
-            default => $mail->line('If you believe this is a mistake, contact the PIT Supply Office.')
-                ->action('Open Account Settings', route('requestor.settings')),
+            'request_documents' => $this->resubmitUrl
+                ? $mail->line('To submit a replacement document:')
+                    ->line('1. Open the secure link with the button below (no sign-in needed).')
+                    ->line('2. Choose your account type and the document, then upload a clear photo or scan (JPG, PNG or PDF, up to 5 MB).')
+                    ->line('3. Submit. We will email you a confirmation, and the Supply Office will review the document.')
+                    ->action('Submit Replacement Document', $this->resubmitUrl)
+                    ->line($linkNote)
+                    ->line($pendingNote)
+                : $mail->line('Sign in with your email and password and we will email you a secure link to submit the document.')
+                    ->line($pendingNote),
+            'approve' => $mail->action('Sign in to PITFR', route('login')),
+            default => $this->resubmitUrl
+                ? $mail->line('To apply again, submit new documents through the secure link below (no sign-in needed).')
+                    ->action('Submit New Documents', $this->resubmitUrl)
+                    ->line($linkNote)
+                    ->line('Your account is not verified, so you cannot sign in to PITFR-RMS. If you believe this is a mistake, contact the PIT Supply Office.')
+                : $mail->line('Your account is not verified, so you cannot sign in to PITFR-RMS. If you believe this is a mistake, contact the PIT Supply Office.'),
         };
     }
 
@@ -77,7 +96,8 @@ class AccountVerificationDecision extends Notification implements \Illuminate\Co
             'decision' => $this->decision,
             'title' => $this->title(),
             'body' => $this->body(),
-            'url' => $this->decision === 'approve' ? route('requestor.index') : route('requestor.settings'),
+            // The secure link is sent by email only; it is not stored with the in-app notification.
+            'url' => $this->decision === 'approve' ? route('requestor.index') : route('login'),
         ];
     }
 }
