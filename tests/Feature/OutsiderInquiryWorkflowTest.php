@@ -72,8 +72,8 @@ class OutsiderInquiryWorkflowTest extends TestCase
             'contact_email' => 'rosa@example.test',
             'additional_remarks' => 'We will bring our own sound system.',
             'e_signature_file' => UploadedFile::fake()->create('signature.png', 50, 'image/png'),
-            'activity_proposal_file' => UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
-            'proposal_submission_type' => 'final',
+            // DEC16-01: outsiders submit the required Request Letter.
+            'request_letter_file' => UploadedFile::fake()->create('request-letter.pdf', 100, 'application/pdf'),
         ], $overrides))->assertSessionHasNoErrors();
 
         return FacilityRequest::query()->where('requested_by_id', $this->outsider->id)->latest('id')->firstOrFail();
@@ -309,7 +309,9 @@ class OutsiderInquiryWorkflowTest extends TestCase
             ->assertDontSee('Is this the final copy?');
 
         $inquiry = $this->submitInquiry(['proposal_submission_type' => null]);
-        $this->assertNotNull($inquiry->activity_proposal_file);
+        // DEC16-01: the outsider's document is the Request Letter (no Activity Proposal).
+        $this->assertNotNull($inquiry->request_letter_file);
+        $this->assertNull($inquiry->activity_proposal_file);
         $this->assertNull($inquiry->proposal_deadline);
         $this->assertSame(0, \App\Models\ActivityProposalVersion::query()->where('facility_request_id', $inquiry->id)->count());
 
@@ -346,5 +348,114 @@ class OutsiderInquiryWorkflowTest extends TestCase
         $this->assertNull($request->outsider_stage);
         $this->actingAs($this->custodian)->get(route('custodian.index'))->assertOk()->assertSee($request->control_number);
         Notification::assertNotSentTo($this->igp, RequestStatusChanged::class);
+    }
+
+    // ---- DEC16-01: Section V. Documents of the Outsider Request Form ----
+
+    public function test_outsider_form_asks_only_for_the_required_request_letter(): void
+    {
+        $html = $this->actingAs($this->outsider)->get(route('requestor.index', ['tab' => 'create']))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<input id="request_letter_file" name="request_letter_file"', $html);
+        $this->assertStringContainsString('Upload an official request letter addressed to the appropriate PIT authority, stating the purpose of the activity, requested facility, proposed schedule, and other relevant details.', $html);
+        $this->assertMatchesRegularExpression('/Request Letter <span class="required-asterisk">\*<\/span>/', $html);
+        $this->assertStringNotContainsString('<input id="activity_proposal_file"', $html);
+        $this->assertStringNotContainsString('<input id="igp_receipt_file"', $html);
+        $this->assertStringNotContainsString('Receipt document', $html);
+        // Submission checklist
+        $this->assertStringContainsString('All required fields are completed.', $html);
+        $this->assertStringContainsString('Facility, schedule, and equipment details are complete.', $html);
+        $this->assertStringContainsString('Required Request Letter is uploaded.', $html);
+    }
+
+    public function test_an_outsider_cannot_submit_without_a_request_letter(): void
+    {
+        $this->actingAs($this->outsider)->post(route('requestor.store'), $this->inquiryData())
+            ->assertSessionHasErrors(['request_letter_file' => 'Please upload your Request Letter before submitting.']);
+        $this->assertSame(0, FacilityRequest::query()->where('requested_by_id', $this->outsider->id)->count());
+    }
+
+    public function test_the_request_letter_must_be_a_pdf_jpeg_or_png_up_to_10mb(): void
+    {
+        $this->actingAs($this->outsider)->post(route('requestor.store'), $this->inquiryData([
+            'request_letter_file' => UploadedFile::fake()->create('letter.docx', 100, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        ]))->assertSessionHasErrors('request_letter_file');
+        $this->actingAs($this->outsider)->post(route('requestor.store'), $this->inquiryData([
+            'request_letter_file' => UploadedFile::fake()->create('letter.pdf', 10241, 'application/pdf'),
+        ]))->assertSessionHasErrors('request_letter_file');
+        $this->assertSame(0, FacilityRequest::query()->where('requested_by_id', $this->outsider->id)->count());
+
+        $inquiry = $this->submitInquiry(['request_letter_file' => UploadedFile::fake()->create('letter.png', 200, 'image/png')]);
+        $this->assertStringEndsWith('.png', $inquiry->request_letter_file);
+    }
+
+    public function test_the_request_letter_is_saved_and_available_to_igp_and_the_supply_office(): void
+    {
+        $inquiry = $this->submitInquiry([
+            // Obsolete outsider documents are no longer accepted.
+            'activity_proposal_file' => UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
+            'igp_receipt_file' => UploadedFile::fake()->create('receipt.pdf', 100, 'application/pdf'),
+        ]);
+
+        $this->assertNotNull($inquiry->request_letter_file);
+        $this->assertNull($inquiry->activity_proposal_file);
+        $this->assertNull($inquiry->igp_receipt_file);
+        $this->assertSame('request-letter.pdf', data_get($inquiry->document_metadata, 'request_letter.original_name'));
+        $this->assertTrue(\Illuminate\Support\Facades\Storage::disk('local')->exists('documents/request_letter/' . $inquiry->request_letter_file));
+        $this->assertSame('awaiting_availability', $inquiry->igp_payment_status, 'No payment is asked at submission.');
+
+        foreach ([$this->igp, $this->supplyOffice, $this->outsider] as $viewer) {
+            $this->actingAs($viewer)->get(route('request.show', $inquiry->id))->assertOk()
+                ->assertSee('Request Letter')->assertSee('Download Request Letter');
+            $this->actingAs($viewer)->get(route('request.proposal.download', ['id' => $inquiry->id, 'document' => 'request_letter']))->assertOk();
+        }
+        $this->actingAs($this->supplyOffice)->get(route('request.proposal', ['id' => $inquiry->id, 'document' => 'request_letter']))->assertOk();
+
+        $other = User::factory()->create(['role' => 'requestor', 'requestor_type' => 'outsider']);
+        $this->actingAs($other)->get(route('request.proposal.download', ['id' => $inquiry->id, 'document' => 'request_letter']))->assertForbidden();
+
+        \Illuminate\Support\Facades\Storage::disk('local')->delete('documents/request_letter/' . $inquiry->request_letter_file);
+    }
+
+    public function test_editing_keeps_the_request_letter_unless_replaced(): void
+    {
+        $inquiry = $this->submitInquiry();
+        $letter = $inquiry->request_letter_file;
+
+        $this->actingAs($this->outsider)->put(route('requestor.update', $inquiry->id), $this->inquiryData(['purpose' => 'Updated purpose']))
+            ->assertSessionHasNoErrors();
+        $this->assertSame($letter, $inquiry->fresh()->request_letter_file);
+        $this->assertSame('Updated purpose', $inquiry->fresh()->purpose);
+
+        \Illuminate\Support\Facades\Storage::disk('local')->delete('documents/request_letter/' . $letter);
+    }
+
+    public function test_internal_requestors_keep_their_document_requirements(): void
+    {
+        $faculty = User::factory()->create(['role' => 'requestor', 'requestor_type' => 'faculty']);
+        $html = $this->actingAs($faculty)->get(route('requestor.index', ['tab' => 'create']))->assertOk()->getContent();
+
+        $this->assertStringContainsString('<input id="activity_proposal_file"', $html);
+        $this->assertStringNotContainsString('<input id="request_letter_file"', $html);
+        $this->assertStringContainsString('Supporting documents uploaded', $html);
+    }
+
+    private function inquiryData(array $overrides = []): array
+    {
+        return array_merge([
+            'organization_name' => 'Leyte Events Co.',
+            'name_of_activity' => 'Company Anniversary',
+            'purpose' => 'Annual gathering',
+            'expected_participants' => 120,
+            'venue' => ['Covered Court'],
+            'venue_schedules' => ['Covered Court' => [
+                'start_date' => $this->date, 'end_date' => $this->date,
+                'start_time' => '13:00', 'end_time' => '17:00',
+                'reservation_duration' => 'specific_time',
+            ]],
+            'contact_person' => 'Rosa Client',
+            'contact_number' => '09171112222',
+            'contact_email' => 'rosa@example.test',
+        ], $overrides);
     }
 }

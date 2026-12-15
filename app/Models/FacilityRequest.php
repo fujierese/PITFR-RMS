@@ -33,7 +33,7 @@ class FacilityRequest extends Model
         'equipment_returned_status', 'equipment_returned_by', 'equipment_returned_date', 'equipment_return_notes',
         'equipment_returned_items', 'equipment_return_damaged_quantity', 'equipment_return_missing_quantity',
         'equipment_return_damage_remarks', 'equipment_return_missing_remarks', 'priority', 'requested_priority', 'requested_is_emergency', 'is_emergency', 'emergency_justification', 'proposal_file',
-        'activity_proposal_file', 'igp_receipt_file', 'e_signature_file', 'document_metadata', 'proposal_deadline',
+        'activity_proposal_file', 'igp_receipt_file', 'request_letter_file', 'e_signature_file', 'document_metadata', 'proposal_deadline',
         'venue_approval_signature_file', 'equipment_approval_signature_file', 'final_approval_signature_file',
         'final_approval_signature',
         'venue_participants', 'capacity_exceptions', 'capacity_exception_status',
@@ -1154,6 +1154,14 @@ class FacilityRequest extends Model
     private static ?bool $submissionTokenColumn = null;
 
     /** REQ-14: false until the submission_token migration has run. */
+    private static ?bool $requestLetterColumn = null;
+
+    /** DEC16-01: the outsider Request Letter column (false until the migration has run). */
+    public static function requestLetterEnabled(): bool
+    {
+        return self::$requestLetterColumn ??= \Illuminate\Support\Facades\Schema::hasColumn('facility_requests', 'request_letter_file');
+    }
+
     public static function submissionTokensEnabled(): bool
     {
         return self::$submissionTokenColumn ??= \Illuminate\Support\Facades\Schema::hasColumn('facility_requests', 'submission_token');

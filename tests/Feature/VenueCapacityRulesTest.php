@@ -54,6 +54,7 @@ class VenueCapacityRulesTest extends TestCase
             'venue_schedules' => $schedules,
             'activity_proposal_file' => \Illuminate\Http\UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
             'proposal_submission_type' => 'final',
+            'request_letter_file' => \Illuminate\Http\UploadedFile::fake()->create('request-letter.pdf', 100, 'application/pdf'), // DEC16-01
         ], $overrides);
     }
 

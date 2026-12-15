@@ -141,6 +141,7 @@ class RequestDocumentUploadTest extends TestCase
 
         $response = $this->post(route('requestor.store'), [
             'activity_proposal_file' => UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
+            'request_letter_file' => UploadedFile::fake()->create('request-letter.pdf', 100, 'application/pdf'), // DEC16-01
             'proposal_submission_type' => 'final',
             'department' => 'External Org',
             'name_of_activity' => 'Partnership Event',
@@ -186,6 +187,7 @@ class RequestDocumentUploadTest extends TestCase
             'equipment_quantities' => ['Tables' => 5],
             'e_signature_file' => UploadedFile::fake()->create('signature.jpg', 100),
             'activity_proposal_file' => UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
+            'request_letter_file' => UploadedFile::fake()->create('request-letter.pdf', 100, 'application/pdf'), // DEC16-01
             'proposal_submission_type' => 'final',
         ]);
 
@@ -217,6 +219,7 @@ class RequestDocumentUploadTest extends TestCase
 
         $response = $this->post(route('requestor.store'), [
             'activity_proposal_file' => UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
+            'request_letter_file' => UploadedFile::fake()->create('request-letter.pdf', 100, 'application/pdf'), // DEC16-01
             'proposal_submission_type' => 'final',
             'department' => 'External Org',
             'name_of_activity' => 'Partnership Event',
@@ -544,7 +547,7 @@ class RequestDocumentUploadTest extends TestCase
         $this->assertNull($request->requested_priority);
     }
 
-    public function test_external_can_submit_with_igp_receipt_and_e_signature(): void
+    public function test_external_submits_the_request_letter_and_obsolete_documents_are_ignored(): void
     {
         $this->actingAs($this->externalUser);
 
@@ -564,15 +567,18 @@ class RequestDocumentUploadTest extends TestCase
             'activity_proposal_file' => UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
             'proposal_submission_type' => 'final',
             'e_signature_file' => UploadedFile::fake()->create('signature.jpg', 100),
+            'request_letter_file' => UploadedFile::fake()->create('request-letter.pdf', 100, 'application/pdf'), // DEC16-01
         ]);
 
         $response->assertRedirect();
 
         $request = FacilityRequest::where('requested_by_id', $this->externalUser->id)->first();
         $this->assertNotNull($request);
-        $this->assertNotNull($request->igp_receipt_file);
+        // DEC16-01: outsiders submit only the Request Letter; no receipt or proposal is kept.
+        $this->assertNotNull($request->request_letter_file);
+        $this->assertNull($request->igp_receipt_file);
         $this->assertNull($request->e_signature_file);
-        $this->assertNotNull($request->activity_proposal_file); // Additional Part 2: every request includes an Activity Proposal.
+        $this->assertNull($request->activity_proposal_file);
     }
 
     public function test_student_can_submit_venue_only_request_with_venue_provided_equipment(): void

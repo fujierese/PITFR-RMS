@@ -238,6 +238,7 @@ class PostPhase4ArchitectureCorrectionTest extends TestCase
             'igp_receipt_file' => UploadedFile::fake()->create('receipt.pdf', 100),
             'activity_proposal_file' => UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
             'proposal_submission_type' => 'final',
+            'request_letter_file' => UploadedFile::fake()->create('request-letter.pdf', 100, 'application/pdf'), // DEC16-01
         ]))->assertRedirect()->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('facility_requests', [

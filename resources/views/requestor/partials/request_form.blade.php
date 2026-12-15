@@ -684,7 +684,8 @@
                     </div>
 
                     <div class="space-y-6">
-                        @if ($isStudent || $isFaculty || \App\Services\ActivityProposals::enabled())
+                        {{-- DEC16-01: the outsider form has no Activity Proposal; it asks for the Request Letter below. --}}
+                        @if (! $isExternal && ($isStudent || $isFaculty || \App\Services\ActivityProposals::enabled()))
                             {{-- Activity Proposal (Additional Part 2: required for every request) --}}
                             <div>
                                 <label for="activity_proposal_file" class="mb-3 block text-sm font-semibold text-slate-700">
@@ -791,31 +792,31 @@
                             </div>
                         @endif
                         @if ($isExternal)
-                            {{-- IGP Receipt for External/Organization --}}
+                            {{-- DEC16-01: outsiders upload one required Request Letter (no receipt or payment at submission). --}}
                             <div>
-                                <label for="igp_receipt_file" class="mb-3 block text-sm font-semibold text-slate-700">
-                                    Receipt document <span class="text-xs font-normal text-slate-500">(optional)</span>
+                                <label for="request_letter_file" class="mb-3 block text-sm font-semibold text-slate-700">
+                                    Request Letter <span class="required-asterisk">*</span>
                                 </label>
-                                <p class="mb-3 text-xs text-slate-500">Do not pay until the Supply Office confirms availability.</p>
-                                <div data-upload-box class="rounded-[32px] border-2 border-dashed border-slate-300 bg-slate-50 px-8 pb-8 pt-8 transition duration-200 hover:border-emerald-400">
+                                <p class="mb-3 text-xs text-slate-500">Upload an official request letter addressed to the appropriate PIT authority, stating the purpose of the activity, requested facility, proposed schedule, and other relevant details.</p>
+                                <div data-upload-box data-request-letter-box class="rounded-[32px] border-2 border-dashed border-slate-300 bg-slate-50 px-8 pb-8 pt-8 transition duration-200 hover:border-emerald-400">
                                     <div class="space-y-3 text-center">
                                         <svg class="mx-auto h-14 w-14 text-slate-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
                                             <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                                         </svg>
                                         <div class="flex flex-col items-center gap-1 text-sm text-slate-600 sm:flex-row sm:justify-center">
-                                            <label for="igp_receipt_file" class="relative cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-semibold text-emerald-600 shadow-sm hover:text-emerald-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-emerald-500">
+                                            <label for="request_letter_file" class="relative cursor-pointer rounded-full bg-white px-4 py-2 text-sm font-semibold text-emerald-600 shadow-sm hover:text-emerald-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-emerald-500">
                                                 <span data-upload-action-label>Upload a file</span>
-                                                <input id="igp_receipt_file" name="igp_receipt_file" type="file" accept=".pdf,.jpeg,.jpg,.png" class="sr-only" @if(($errors->any() && session('staged_uploads.igp_receipt_file')) || $editingRequest?->igp_receipt_file) data-kept="1" @endif>
+                                                <input id="request_letter_file" name="request_letter_file" type="file" accept=".pdf,.jpeg,.jpg,.png,application/pdf,image/jpeg,image/png" aria-required="true" class="sr-only" @if(($errors->any() && session('staged_uploads.request_letter_file')) || $editingRequest?->request_letter_file) data-kept="1" @endif>
                                             </label>
                                             <span>or drag and drop</span>
                                         </div>
                                         <p class="text-xs text-slate-500">PDF, JPEG, PNG up to 10MB</p>
-                                        @if($editingRequest && $editingRequest->igp_receipt_file)
-                                            <p class="text-xs font-medium text-emerald-700" data-current-document="igp_receipt">Current file: {{ data_get($editingRequest->document_metadata, 'igp_receipt.original_name') ?? 'the uploaded file' }}. It is kept unless you upload a replacement.</p>
+                                        @if($editingRequest && $editingRequest->request_letter_file)
+                                            <p class="text-xs font-medium text-emerald-700" data-current-document="request_letter">Current file: {{ data_get($editingRequest->document_metadata, 'request_letter.original_name') ?? 'the uploaded file' }}. It is kept unless you upload a replacement.</p>
                                         @endif
                                         <div data-upload-progress class="mt-3 hidden">
                                             <div class="mb-2 flex items-center justify-between gap-4 text-xs text-slate-600">
-                                                <span data-upload-file-name class="truncate max-w-[220px] text-left">igp-receipt.pdf</span>
+                                                <span data-upload-file-name class="truncate max-w-[220px] text-left">request-letter.pdf</span>
                                                 <span data-upload-percent>0%</span>
                                             </div>
                                             <div class="h-2.5 overflow-hidden rounded-full bg-slate-200">
@@ -843,8 +844,8 @@
                                                 </svg>
                                             </div>
                                             <div class="min-w-0">
-                                                <div data-upload-filename class="truncate text-sm font-semibold text-slate-100">IGP Receipt</div>
-                                                <div data-upload-subtitle class="text-xs text-slate-400">IGP Receipt</div>
+                                                <div data-upload-filename class="truncate text-sm font-semibold text-slate-100">Request Letter</div>
+                                                <div data-upload-subtitle class="text-xs text-slate-400">Request Letter</div>
                                             </div>
                                         </div>
                                         <div data-upload-check class="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-300">
@@ -855,18 +856,18 @@
                                         <div data-upload-file-progress class="h-full w-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400"></div>
                                     </div>
                                 </div>
-                                <div id="igp-receipt-preview" class="mt-3 hidden">
-                                    <p class="flex items-center justify-between gap-3 text-sm text-slate-600">Selected file: <span id="igp-receipt-name" class="font-medium"></span><button type="button" data-remove-file="igp_receipt_file" class="shrink-0 text-xs font-semibold text-red-600 hover:text-red-700" aria-label="Remove IGP receipt">Remove</button></p>
+                                <div id="request-letter-preview" class="mt-3 hidden">
+                                    <p class="flex items-center justify-between gap-3 text-sm text-slate-600">Selected file: <span id="request-letter-name" class="font-medium"></span><button type="button" data-remove-file="request_letter_file" class="shrink-0 text-xs font-semibold text-red-600 hover:text-red-700" aria-label="Remove request letter">Remove</button></p>
                                 </div>
-                                @if ($errors->any() && session('staged_uploads.igp_receipt_file'))
+                                @if ($errors->any() && session('staged_uploads.request_letter_file'))
                                     {{-- REQ-05: the file from the failed submission is kept. --}}
-                                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" data-kept-file="igp_receipt_file">
-                                        <input type="hidden" name="kept_igp_receipt_file" value="{{ session('staged_uploads.igp_receipt_file.token') }}">
-                                        <span>We kept your receipt: <strong>{{ session('staged_uploads.igp_receipt_file.name') }}</strong>. You don't need to upload it again; choose a new file only to replace it.</span>
-                                        <button type="button" data-discard-kept="igp_receipt_file" class="text-xs font-semibold text-red-600 hover:text-red-700">Remove</button>
+                                    <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" data-kept-file="request_letter_file">
+                                        <input type="hidden" name="kept_request_letter_file" value="{{ session('staged_uploads.request_letter_file.token') }}">
+                                        <span>We kept your Request Letter: <strong>{{ session('staged_uploads.request_letter_file.name') }}</strong>. You don't need to upload it again; choose a new file only to replace it.</span>
+                                        <button type="button" data-discard-kept="request_letter_file" class="text-xs font-semibold text-red-600 hover:text-red-700">Remove</button>
                                     </div>
                                 @endif
-                                @error('igp_receipt_file')
+                                @error('request_letter_file')
                                     <p class="mt-2 text-sm text-red-500">{{ $message }}</p>
                                 @enderror
                             </div>
@@ -884,20 +885,20 @@
                         <div class="flex items-start gap-3">
                             <input id="checklist-required-fields" type="checkbox" disabled class="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-600">
                             <button type="button" data-checklist-target="checklist-required-fields" class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
-                                All required fields are completed
+                                {{ $isExternal ? 'All required fields are completed.' : 'All required fields are completed' }}
                                 <span id="checklist-required-hint" class="mt-0.5 block hidden text-xs font-normal text-amber-700" aria-live="polite"></span>
                             </button>
                         </div>
                         <div class="flex items-start gap-3">
                             <input id="checklist-venue-availability" type="checkbox" disabled class="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-600">
                             <button type="button" data-checklist-target="checklist-venue-availability" class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
-                                Facility, schedule and equipment are complete
+                                {{ $isExternal ? 'Facility, schedule, and equipment details are complete.' : 'Facility, schedule and equipment are complete' }}
                             </button>
                         </div>
                         <div class="flex items-start gap-3">
                             <input id="checklist-document-upload" type="checkbox" disabled class="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-600">
                             <button type="button" data-checklist-target="checklist-document-upload" class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left text-sm text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30">
-                                <span id="checklist-document-label">Supporting documents uploaded</span>
+                                <span id="checklist-document-label">{{ $isExternal ? 'Required Request Letter is uploaded.' : 'Supporting documents uploaded' }}</span>
                             </button>
                         </div>
                     </div>
@@ -1266,7 +1267,8 @@
         // File input change handlers for preview
         const fileInputs = [
             { id: 'activity_proposal_file', previewId: 'activity-proposal-preview', nameId: 'activity-proposal-name' },
-            { id: 'igp_receipt_file', previewId: 'igp-receipt-preview', nameId: 'igp-receipt-name' }
+            { id: 'igp_receipt_file', previewId: 'igp-receipt-preview', nameId: 'igp-receipt-name' },
+            { id: 'request_letter_file', previewId: 'request-letter-preview', nameId: 'request-letter-name' }
         ];
 
         const showInlineFileValidation = (input, message) => {
@@ -2015,6 +2017,11 @@
             }
 
             if (checklistId === 'checklist-document-upload') {
+                // DEC16-01: outsiders upload the Request Letter.
+                const requestLetterInput = form.querySelector('[name="request_letter_file"]');
+                if (requestLetterInput) {
+                    return window.pitfrHasFile(requestLetterInput) ? null : requestLetterInput;
+                }
                 const requestContext = form.querySelector('[name="request_context"]')?.value;
                 const isStudent = form.dataset.isStudent === '1';
                 const supportInput = isStudent && requestContext === 'student_organization'
@@ -2087,7 +2094,10 @@
             const activityProposalFile = window.pitfrHasFile(form.querySelector('[name="activity_proposal_file"]'));
             const proposalFile = window.pitfrHasFile(form.querySelector('[name="proposal_file"]'));
             const igpReceiptFile = window.pitfrHasFile(form.querySelector('[name="igp_receipt_file"]'));
-            const hasSupportingDocument = isStudent && requestContext === 'student_organization'
+            const requestLetterInput = form.querySelector('[name="request_letter_file"]');
+            const hasSupportingDocument = requestLetterInput
+                ? window.pitfrHasFile(requestLetterInput)
+                : isStudent && requestContext === 'student_organization'
                 ? (activityProposalFile || proposalFile)
                 : (isStudent || requestorType === 'faculty') && !requestContext
                     ? (activityProposalFile || proposalFile)

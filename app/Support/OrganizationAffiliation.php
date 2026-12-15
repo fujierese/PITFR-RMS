@@ -85,14 +85,21 @@ class OrganizationAffiliation
         return (bool) config('pitfr.org_authorization_evidence_required', true);
     }
 
-    /** The designated authority: flagged by the System Administrator, or a System Administrator. */
+    /** The designated authority: an account flagged by the System Administrator (never the Supply Office). */
     public static function canAuthorize(?User $actor): bool
     {
         if (! $actor || $actor->is_active === false) {
             return false;
         }
 
-        return (bool) ($actor->org_authority ?? false) || $actor->isSystemAdmin();
+        // DEC16-01: the Supply Office (Staff, Facility Administrator and the PIT Supply Office
+        // Admin) has no access to Organization Authorizations, even when flagged. Only the
+        // designated organization authority accounts keep it; the records stay untouched.
+        if ($actor->isSupplyOffice()) {
+            return false;
+        }
+
+        return (bool) ($actor->org_authority ?? false);
     }
 
     /** Rules for the organization and position (and evidence per policy). */

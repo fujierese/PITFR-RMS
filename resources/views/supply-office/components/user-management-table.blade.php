@@ -260,12 +260,12 @@
                                                 <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $user->is_active ?? true)) class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
                                                 <span><span class="block">Allow this account to sign in</span><span class="mt-0.5 block text-xs font-normal text-slate-500">Turn this off to deactivate the account.</span></span>
                                             </label>
-                                            @if(auth()->user()->isSystemAdmin() && \App\Support\OrganizationAffiliation::authorizationColumns() && $user->role !== 'requestor')
+                                            @if(auth()->user()->isSystemAdmin() && \App\Support\OrganizationAffiliation::authorizationColumns() && $user->role !== 'requestor' && ! $user->isSupplyOffice())
                                                 {{-- FIX-02-DEC: the institutionally designated organization authority. --}}
                                                 <label data-edit-field="org-authority" class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm font-medium text-slate-700 sm:col-span-2">
                                                     <input type="hidden" name="org_authority" value="0">
                                                     <input type="checkbox" name="org_authority" value="1" @checked(old('org_authority', $user->org_authority ?? false)) class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                                                    <span><span class="block">Organization Authorization Authority</span><span class="mt-0.5 block text-xs font-normal text-slate-500">Can authorize, deny and revoke student organization representatives. System Administrators always can.</span></span>
+                                                    <span><span class="block">Organization Authorization Authority</span><span class="mt-0.5 block text-xs font-normal text-slate-500">Can authorize, deny and revoke student organization representatives. Supply Office accounts cannot.</span></span>
                                                 </label>
                                             @endif
                                         </div>

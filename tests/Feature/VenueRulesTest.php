@@ -59,8 +59,7 @@ class VenueRulesTest extends TestCase
             'contact_number' => '09171112222',
             'contact_email' => 'rosa@example.test',
             'e_signature_file' => UploadedFile::fake()->create('signature.png', 50, 'image/png'),
-            'activity_proposal_file' => UploadedFile::fake()->create('proposal.pdf', 100, 'application/pdf'),
-            'proposal_submission_type' => 'final',
+            'request_letter_file' => UploadedFile::fake()->create('request-letter.pdf', 100, 'application/pdf'), // DEC16-01
         ]);
     }
 

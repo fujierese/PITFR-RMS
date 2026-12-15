@@ -354,6 +354,11 @@ const initializeRequestForm = function () {
         }
 
         if (checklistId === 'checklist-document-upload') {
+            // DEC16-01: outsiders upload the Request Letter.
+            const requestLetterInput = form.querySelector('[name="request_letter_file"]');
+            if (requestLetterInput) {
+                return window.pitfrHasFile(requestLetterInput) ? null : requestLetterInput;
+            }
             const requestContext = form.querySelector('[name="request_context"]')?.value;
             const isStudent = form.dataset.isStudent === '1';
             const requestorType = form.dataset.requestorType || '';
@@ -463,7 +468,10 @@ const initializeRequestForm = function () {
         const isStudent = form.dataset.isStudent === '1';
         const hasProposal = window.pitfrHasFile(form.querySelector('[name="activity_proposal_file"]')) || window.pitfrHasFile(form.querySelector('[name="proposal_file"]'));
         const hasReceipt = window.pitfrHasFile(form.querySelector('[name="igp_receipt_file"]'));
-        const hasSupportingDocument = isStudent && requestContext === 'student_organization'
+        const requestLetterInput = form.querySelector('[name="request_letter_file"]');
+        const hasSupportingDocument = requestLetterInput
+            ? window.pitfrHasFile(requestLetterInput)
+            : isStudent && requestContext === 'student_organization'
             ? hasProposal
             : (isStudent || requestorType === 'faculty') && !requestContext
                 ? hasProposal
@@ -2477,8 +2485,26 @@ const initializeRequestForm = function () {
 
         if (!requiredOk || !dateTimeOk || !urgentScheduleOk || !qtyOk || hasConflict || !checklistComplete) {
             if (!checklistComplete) {
+                // DEC16-01: a clear message when the outsider's Request Letter is missing.
+                const requestLetterInput = form.querySelector('[name="request_letter_file"]');
+                const missingRequestLetter = Boolean(requestLetterInput) && !window.pitfrHasFile(requestLetterInput);
+                if (missingRequestLetter) {
+                    const letterBox = requestLetterInput.closest('[data-upload-box]')?.parentElement;
+                    if (letterBox && !letterBox.querySelector('[data-request-letter-missing]')) {
+                        const note = document.createElement('p');
+                        note.dataset.requestLetterMissing = 'true';
+                        // Removed by the file input's change handler once a file is chosen.
+                        note.dataset.fileValidationError = 'true';
+                        note.setAttribute('role', 'alert');
+                        note.className = 'mt-2 text-sm text-red-500';
+                        note.textContent = 'Please upload your Request Letter before submitting.';
+                        letterBox.appendChild(note);
+                    }
+                }
                 if (checklistWarning) {
-                    checklistWarning.textContent = 'Please complete all checklist items before submitting this request.';
+                    checklistWarning.textContent = missingRequestLetter
+                        ? 'Please upload your Request Letter before submitting.'
+                        : 'Please complete all checklist items before submitting this request.';
                     checklistWarning.classList.remove('hidden');
                     checklistWarning.scrollIntoView({ block: 'center', behavior: 'smooth' });
                 }

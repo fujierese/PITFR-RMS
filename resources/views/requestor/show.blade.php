@@ -277,6 +277,15 @@
     $proposalFilename = $request->activity_proposal_file ?: $request->proposal_file;
     $isOutsiderRequest = $request->requester?->isOutsider() ?? false;
     $requestDocuments = [];
+    // DEC16-01: the outsider's Request Letter, submitted with the inquiry.
+    if (\App\Models\FacilityRequest::requestLetterEnabled() && $request->request_letter_file) {
+        $requestDocuments[] = [
+            'type' => 'request_letter',
+            'label' => 'Request Letter',
+            'filename' => $request->request_letter_file,
+            'is_pdf' => strtolower(pathinfo((string) $request->request_letter_file, PATHINFO_EXTENSION)) === 'pdf',
+        ];
+    }
     // FIX-03: the Activity Proposal is shown once, in its own section (not here).
     if ($proposalFilename && ! (\App\Services\ActivityProposals::enabled() && $request->activity_proposal_file)) {
         $requestDocuments[] = [

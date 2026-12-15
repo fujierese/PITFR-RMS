@@ -1074,7 +1074,7 @@ class RequestorController extends Controller
         return 'Summer Term';
     }
 
-    private const STAGED_UPLOAD_FIELDS = ['proposal_file', 'activity_proposal_file', 'igp_receipt_file'];
+    private const STAGED_UPLOAD_FIELDS = ['proposal_file', 'activity_proposal_file', 'igp_receipt_file', 'request_letter_file'];
 
     /**
      * REQ-05: a browser cannot refill a file input after a failed submission, so each
@@ -1302,8 +1302,16 @@ class RequestorController extends Controller
             $rules['activity_proposal_file'] = 'required|file|mimes:pdf,jpeg,jpg,png|max:10240';
             $rules['igp_receipt_file'] = 'nullable|file|mimes:pdf,jpeg,jpg,png|max:10240';
         } elseif ($user->isOutsider()) {
-            $rules['igp_receipt_file'] = 'nullable|file|mimes:pdf,jpeg,jpg,png|max:10240';
-            $rules['activity_proposal_file'] = 'nullable|file|mimes:pdf,jpeg,jpg,png|max:10240';
+            // DEC16-01: outsiders upload one required Request Letter. The Activity Proposal and
+            // Receipt Document are no longer part of the outsider form (payment stays outside
+            // the system), so those uploads are ignored.
+            $request->files->remove('activity_proposal_file');
+            $request->files->remove('igp_receipt_file');
+            (fn () => $this->convertedFiles = null)->call($request);
+            if (FacilityRequest::requestLetterEnabled()) {
+                $hasLetter = $editing && $editing->request_letter_file;
+                $rules['request_letter_file'] = ($hasLetter ? 'nullable' : 'required') . '|file|mimes:pdf,jpeg,jpg,png|max:10240';
+            }
         } else {
             $rules['igp_receipt_file'] = 'required|file|mimes:pdf,jpeg,jpg,png|max:10240';
             $rules['activity_proposal_file'] = 'nullable|file|mimes:pdf,jpeg,jpg,png|max:10240';
@@ -1354,6 +1362,11 @@ class RequestorController extends Controller
             'venue.min' => 'Choose a facility. Every request needs at least one facility; equipment is requested together with a facility.',
             'venue.*.in' => 'Choose one of the listed facilities. Facilities that are no longer available cannot be requested.',
             'other_venue.prohibited' => '"Others" is not a facility. Choose one of the listed facilities.',
+            'request_letter_file.required' => 'Please upload your Request Letter before submitting.',
+            'request_letter_file.file' => 'Please upload your Request Letter before submitting.',
+            'request_letter_file.uploaded' => 'The Request Letter could not be uploaded. Please upload a PDF, JPEG or PNG file up to 10MB.',
+            'request_letter_file.mimes' => 'The Request Letter must be a PDF, JPEG or PNG file.',
+            'request_letter_file.max' => 'The Request Letter must be 10MB or smaller.',
         ] + EquipmentQuantity::messages('venue_equipment_quantities.*.*') + EquipmentQuantity::messages('equipment_quantities.*'));
 
         $venue = array_values(array_unique(array_map(
@@ -1704,6 +1717,7 @@ class RequestorController extends Controller
         $proposalFileName = null;
         $activityProposalFileName = null;
         $igpReceiptFileName = null;
+        $requestLetterFileName = null;
         $eSignatureFileName = null;
         $documentMetadata = $editing ? (array) ($editing->document_metadata ?? []) : [];
         if ($editing && ! $request->boolean('is_emergency')) {
@@ -1720,11 +1734,12 @@ class RequestorController extends Controller
         $documentUploadService = app(\App\Services\DocumentUploadService::class);
         // REQ-14: each document is checked and recorded on its own; when anything fails
         // later, every file saved for this attempt is removed again.
-        $discardUploadedDocuments = function () use (&$proposalFileName, &$activityProposalFileName, &$igpReceiptFileName, &$eSignatureFileName): void {
+        $discardUploadedDocuments = function () use (&$proposalFileName, &$activityProposalFileName, &$igpReceiptFileName, &$requestLetterFileName, &$eSignatureFileName): void {
             foreach ([
                 ['proposal_file', $proposalFileName],
                 ['activity_proposal', $activityProposalFileName],
                 ['igp_receipt', $igpReceiptFileName],
+                ['request_letter', $requestLetterFileName],
                 ['e_signature', $eSignatureFileName],
             ] as [$documentType, $filename]) {
                 if ($filename) {
@@ -1780,6 +1795,22 @@ class RequestorController extends Controller
             }
         }
 
+        // DEC16-01: the outsider's Request Letter (private storage, like the other documents).
+        if ($user->isOutsider() && FacilityRequest::requestLetterEnabled() && $request->hasFile('request_letter_file')) {
+            $file = $request->file('request_letter_file');
+            $result = $documentUploadService->uploadDocument($file, 'request_letter', $controlNumber);
+            if ($result['success']) {
+                $requestLetterFileName = $result['filename'];
+                $documentMetadata['request_letter'] = [
+                    'uploaded_at' => now()->toDateTimeString(),
+                    'original_name' => $file->getClientOriginalName(),
+                ];
+            } else {
+                $discardUploadedDocuments();
+                return back()->withErrors(['request_letter_file' => $result['error']])->withInput();
+            }
+        }
+
         // No signature image is collected: the requestor signs the printed form by hand,
         // and approvals are recorded against each approver's account (issue APR-01, decision D1).
 
@@ -1826,6 +1857,9 @@ class RequestorController extends Controller
         ];
         if ($submissionToken !== null && FacilityRequest::submissionTokensEnabled()) {
             $requestAttributes['submission_token'] = $submissionToken;
+        }
+        if (FacilityRequest::requestLetterEnabled()) {
+            $requestAttributes['request_letter_file'] = $requestLetterFileName ?? $editing?->request_letter_file;
         }
         if ($editing) {
             // QA-7: keep the request's identity and documents; it goes back to review.
@@ -1921,7 +1955,10 @@ class RequestorController extends Controller
         try {
             if ($editing) {
                 $wasNeedsReschedule = $editing->status === 'needs_reschedule';
-                foreach (['proposal_file' => 'proposal_file', 'activity_proposal_file' => 'activity_proposal', 'igp_receipt_file' => 'igp_receipt'] as $column => $folder) {
+                foreach (['proposal_file' => 'proposal_file', 'activity_proposal_file' => 'activity_proposal', 'igp_receipt_file' => 'igp_receipt', 'request_letter_file' => 'request_letter'] as $column => $folder) {
+                    if (! array_key_exists($column, $requestAttributes)) {
+                        continue;
+                    }
                     $old = $editing->getOriginal($column);
                     // Additional Part 2: proposal versions are kept, never deleted.
                     if ($column === 'activity_proposal_file' && \App\Services\ActivityProposals::enabled()) {
@@ -2396,6 +2433,10 @@ class RequestorController extends Controller
         if ($documentType === 'receipt') {
             $filename = $request->igp_receipt_file;
             $paths = $filename ? [['local', 'documents/igp_receipt/' . $filename]] : [];
+        } elseif ($documentType === 'request_letter') {
+            // DEC16-01: the outsider's Request Letter (same access rules as the other documents).
+            $filename = FacilityRequest::requestLetterEnabled() ? $request->request_letter_file : null;
+            $paths = $filename ? [['local', 'documents/request_letter/' . $filename]] : [];
         } elseif ($documentType === 'proposal') {
             $filename = $request->activity_proposal_file ?: $request->proposal_file;
             if (!$filename) {

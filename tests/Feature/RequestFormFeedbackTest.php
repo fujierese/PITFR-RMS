@@ -45,7 +45,8 @@ class RequestFormFeedbackTest extends TestCase
         // FRM-01: the official header appears on the printed form only.
         $this->assertStringNotContainsString('Official Request Form', $html);
         $this->assertStringContainsString('Submission checklist', $html);
-        $this->assertStringContainsString('Facility, schedule and equipment are complete', $html);
+        // DEC16-01: the outsider checklist wording.
+        $this->assertStringContainsString('Facility, schedule, and equipment details are complete.', $html);
         $this->assertStringContainsString('data-venue-availability-url', $html);
         $this->assertStringContainsString("input.addEventListener('change', function () {", $html);
         $this->assertStringContainsString('toggleScheduleFields();', $html);
@@ -260,7 +261,7 @@ class RequestFormFeedbackTest extends TestCase
         $this->assertStringNotContainsString('data-checklist-target="checklist-e-signature"', $html);
     }
 
-    public function test_external_request_form_uses_consistent_igp_receipt_upload_ui(): void
+    public function test_external_request_form_uses_consistent_request_letter_upload_ui(): void
     {
         $html = view('requestor.partials.request_form', [
             'controlNumber' => 'FER-2026-001',
@@ -270,10 +271,12 @@ class RequestFormFeedbackTest extends TestCase
             'requestorType' => 'outsider',
         ])->render();
 
-        $this->assertStringContainsString('id="igp_receipt_file"', $html);
+        // DEC16-01: the outsider uploads the Request Letter with the same upload UI.
+        $this->assertStringContainsString('id="request_letter_file"', $html);
+        $this->assertStringNotContainsString('<input id="igp_receipt_file"', $html);
         $this->assertStringContainsString('data-upload-file-card', $html);
         $this->assertStringContainsString('data-upload-filename', $html);
-        $this->assertStringContainsString('igp-receipt-preview', $html);
+        $this->assertStringContainsString('request-letter-preview', $html);
     }
 
     public function test_student_form_displays_trusted_student_organization_as_the_source_of_truth(): void
