@@ -41,6 +41,7 @@ class VenueCustodianAssigned extends Notification implements ShouldQueueAfterCom
     {
         return (new MailMessage)
             ->subject("You are now the custodian of {$this->venue->name}")
+            ->greeting('Hello ' . ($notifiable->name ?? 'there') . '!')
             ->line($this->message())
             ->action('Open your dashboard', url('/'));
     }

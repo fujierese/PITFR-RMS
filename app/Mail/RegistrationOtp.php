@@ -18,11 +18,12 @@ class RegistrationOtp extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'PITFR email verification code');
+        return new Envelope(subject: 'PITFR Email Verification Code');
     }
 
     public function content(): Content
     {
-        return new Content(view: 'emails.registration-otp');
+        // DEC15-001 §2: the standard PITFR mail layout (vendor/mail), like every notification.
+        return new Content(markdown: 'emails.registration-otp');
     }
 }

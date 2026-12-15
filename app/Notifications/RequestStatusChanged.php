@@ -101,6 +101,7 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
     {
         $titleMap = [
             'new_request' => 'New Request Submitted',
+            'request_submitted' => 'Reservation Submitted',
             'approved' => 'Request Approved',
             'rejected' => 'Request Rejected',
             'needs_reschedule' => 'Request Rescheduled',
@@ -177,6 +178,10 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
         $by = $this->actor ? " ({$this->actor})" : '';
 
         return match ($this->status) {
+            // DEC15-001 §2: the requestor's confirmation that the reservation was received.
+            'request_submitted' => $this->facilityRequest->isOutsiderInquiry()
+                ? "Your reservation inquiry {$no} was received. IGP will review it first; you will be notified at each step. Your reservation is not confirmed yet."
+                : "Your reservation request {$no} was submitted. The facility custodian will check availability next; you will be notified at each step.",
             'outsider_inquiry_submitted' => "A new outsider reservation inquiry ({$no}) was submitted. Review it and forward it to the facility custodian.",
             'outsider_inquiry_forwarded' => $client
                 ? "IGP reviewed your inquiry {$no} and forwarded it to the facility custodian to check availability."
@@ -377,6 +382,7 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
             'equipment_approved'=> '✅ Equipment Approved',
             'change_requested' => '📝 Request Edited — Verification Required',
             'change_request_rejected' => '❌ Change Request Rejected',
+            'request_submitted' => '📨 Reservation Submitted',
             default             => '📣 ' . $this->humanizeStatus($this->status),
         };
 

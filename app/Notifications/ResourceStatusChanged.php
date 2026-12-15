@@ -58,6 +58,7 @@ class ResourceStatusChanged extends Notification implements ShouldQueueAfterComm
 
         return (new MailMessage)
             ->subject($subject)
+            ->greeting('Hello ' . ($notifiable->name ?? 'there') . '!')
             ->line($message)
             ->action('View Dashboard', url('/'));
     }

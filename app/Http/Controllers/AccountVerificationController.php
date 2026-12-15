@@ -112,7 +112,7 @@ class AccountVerificationController extends Controller
             'documents_checked' => ['accepted_if:decision,approve'],
         ], [
             'reason.required_unless' => 'Give the reason so the requestor knows what to send or fix.',
-            'documents_checked.accepted_if' => 'Confirm that you checked both the identity and the affiliation documents.',
+            'documents_checked.accepted_if' => 'Confirm that you checked the uploaded documents.',
         ]);
 
         $actor = Auth::user();
@@ -204,6 +204,18 @@ class AccountVerificationController extends Controller
             return back()->withErrors(['decision' => $outcome['message']]);
         }
         Documents::deleteFiles($outcome['files']);
+
+        // DEC15-001 §2: the requestor gets the result by email (standard layout) and in the app.
+        try {
+            $fresh = $user->fresh();
+            $fresh->notify(new \App\Notifications\AccountVerificationDecision(
+                $data['decision'],
+                trim((string) ($data['reason'] ?? '')) ?: null,
+                $fresh->requestor_type,
+            ));
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
 
         return back()->with('success', match ($data['decision']) {
             'approve' => "{$user->name}'s account is approved. The documents were deleted.",

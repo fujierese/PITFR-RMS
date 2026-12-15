@@ -2022,6 +2022,13 @@ class RequestorController extends Controller
         // venue) are told at once which of their equipment the reservation includes.
         app(\App\Services\EquipmentCustodianRouting::class)->notify($fr, 'submitted');
 
+        // DEC15-001 §2: the requestor gets a submission confirmation (standard email layout).
+        try {
+            $user->notify(new \App\Notifications\RequestStatusChanged($fr, 'request_submitted', '', $user->name));
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+
         if ($isOutsiderInquiry) {
             \Illuminate\Support\Facades\Notification::send(
                 User::query()->withAnyRole(['igp'])->where('is_active', true)->get(),
