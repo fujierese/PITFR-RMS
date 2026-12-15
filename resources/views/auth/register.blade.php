@@ -47,7 +47,18 @@
                 <p class="mt-1 text-sm text-slate-600">One account per person, for PIT students, faculty, staff and outsiders. Fields marked <span class="reg-required">*</span> are required; the others are optional.</p>
 
                 @if($errors->any())
-                    <div class="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">{{ $errors->first() }}</div>
+                    {{-- DEC15-001: every problem is listed; the script also shows each one under its own field. --}}
+                    <div class="mt-5 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert" data-register-errors>
+                        <p class="font-semibold">Please correct the {{ count($errors->keys()) === 1 ? 'field' : 'fields' }} below.</p>
+                        <ul class="mt-1 list-disc pl-5" data-register-error-list>
+                            @foreach($errors->keys() as $errorField)
+                                <li>{{ $errors->first($errorField) }}</li>
+                            @endforeach
+                        </ul>
+                        @if($verificationEnabled ?? false)
+                            <p class="mt-1 text-xs text-red-700">For your security, attached files are not kept; choose them again before submitting.</p>
+                        @endif
+                    </div>
                 @endif
 
                 <form method="POST" action="{{ route('register.post') }}" enctype="multipart/form-data" class="mt-6 space-y-6">
@@ -87,7 +98,7 @@
                                 <label for="contact_number" class="reg-label">Contact number <span class="reg-required" aria-hidden="true">*</span></label>
                                 <input id="contact_number" type="tel" name="contact_number" value="{{ old('contact_number') }}" required inputmode="tel" autocomplete="tel" maxlength="20" placeholder="09171234567" title="Philippine mobile number, e.g. 09171234567 or +63 917 123 4567" class="reg-input" aria-describedby="contact_number_hint">
                                 <p id="contact_number_hint" class="reg-hint">Philippine mobile number, e.g. 09171234567 or +63 917 123 4567.</p>
-                                @error('contact_number')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
+                                @error('contact_number')<p class="mt-1 text-xs font-medium text-red-600" data-server-error>{{ $message }}</p>@enderror
                             </div>
                         </div>
                     </div>
@@ -202,7 +213,7 @@
                                     <div id="password_strength_bar" class="h-full w-0 rounded-full transition-all"></div>
                                 </div>
                                 <p id="password_strength" class="mt-1 text-xs text-slate-500" aria-live="polite"></p>
-                                @error('password')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
+                                @error('password')<p class="mt-1 text-xs font-medium text-red-600" data-server-error>{{ $message }}</p>@enderror
                             </div>
                             <div>
                                 <label for="register_password_confirmation" class="reg-label">Confirm password <span class="reg-required" aria-hidden="true">*</span></label>
@@ -223,7 +234,7 @@
                                 <a href="{{ route('privacy.data-protection') }}#data-privacy-rights" target="_blank" rel="noopener" class="font-semibold text-emerald-700 underline">Data Privacy Act (RA 10173)</a>. <span class="reg-required" aria-hidden="true">*</span>
                             </span>
                         </label>
-                        @error('privacy_accepted')<p class="-mt-4 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
+                        @error('privacy_accepted')<p class="-mt-4 text-xs font-medium text-red-600" data-server-error>{{ $message }}</p>@enderror
                     @endif
 
                     <div class="flex flex-col-reverse gap-4 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
@@ -325,5 +336,77 @@
             });
         })();
     </script>
+    @if($errors->any())
+    <script>
+        // DEC15-001: field-level errors. Each message is shown under its field with the error
+        // styling; the first invalid field (in page order) gets the focus.
+        (function () {
+            var errors = @json($errors->getMessages());
+            var form = document.querySelector('form[action="{{ route('register.post') }}"]');
+            if (!form) return;
+            var placed = [];
+            var unplaced = [];
+            function visible(el) { return !el.disabled && el.type !== 'hidden' && el.offsetParent !== null; }
+            function fieldName(key) {
+                var parts = key.split('.');
+                return parts[0] + parts.slice(1).map(function (p) { return '[' + p + ']'; }).join('');
+            }
+            Object.keys(errors).forEach(function (key) {
+                var message = errors[key][0];
+                var name = fieldName(key);
+                var candidates = Array.prototype.slice.call(form.querySelectorAll('[name="' + name + '"], [name="' + name + '[]"]'));
+                var field = candidates.filter(visible)[0];
+                if (!field) { unplaced.push(message); return; }
+                var choice = field.type === 'radio' || field.type === 'checkbox';
+                var anchor = choice ? (field.closest('fieldset') || field.closest('label') || field.parentElement) : field.parentElement;
+                if (!choice && anchor && anchor.classList.contains('relative')) anchor = anchor.parentElement;
+                var existing = null;
+                for (var node = field.parentElement, depth = 0; node && depth < 4 && !existing; node = node.parentElement, depth++) {
+                    existing = Array.prototype.slice.call(node.querySelectorAll('[data-server-error]'))
+                        .filter(function (el) { return el.textContent.trim() === String(message).trim(); })[0] || null;
+                }
+                var id = 'error_' + key.replace(/[^A-Za-z0-9_]/g, '_');
+                if (existing) {
+                    existing.id = existing.id || id;
+                } else if (anchor) {
+                    var p = document.createElement('p');
+                    p.id = id;
+                    p.className = 'mt-1 text-xs font-medium text-red-600';
+                    p.setAttribute('data-server-error', '');
+                    p.setAttribute('data-field-error', key);
+                    p.textContent = message;
+                    if (choice && anchor.tagName === 'LABEL') { anchor.insertAdjacentElement('afterend', p); } else { anchor.appendChild(p); }
+                }
+                candidates.forEach(function (input) {
+                    input.setAttribute('aria-invalid', 'true');
+                    input.setAttribute('aria-describedby', ((input.getAttribute('aria-describedby') || '') + ' ' + ((existing && existing.id) || id)).trim());
+                    if (!choice) { input.style.borderColor = 'rgb(220 38 38)'; }
+                    var clear = function () {
+                        input.removeAttribute('aria-invalid');
+                        input.style.borderColor = '';
+                        var note = document.getElementById(id);
+                        if (note && note.hasAttribute('data-field-error')) note.remove();
+                    };
+                    input.addEventListener('input', clear, { once: true });
+                    input.addEventListener('change', clear, { once: true });
+                });
+                placed.push(field);
+            });
+            var box = document.querySelector('[data-register-errors]');
+            var list = box ? box.querySelector('[data-register-error-list]') : null;
+            if (list) {
+                // Messages already shown under their fields are not repeated at the top.
+                list.innerHTML = '';
+                unplaced.forEach(function (message) { var li = document.createElement('li'); li.textContent = message; list.appendChild(li); });
+                if (!unplaced.length) list.remove();
+            }
+            placed.sort(function (a, b) { return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1; });
+            if (placed[0]) {
+                placed[0].scrollIntoView({ block: 'center' });
+                try { placed[0].focus({ preventScroll: true }); } catch (e) { placed[0].focus(); }
+            }
+        })();
+    </script>
+    @endif
 </body>
 </html>

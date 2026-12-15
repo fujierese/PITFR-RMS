@@ -358,6 +358,28 @@ class User extends Authenticatable implements CanResetPassword
             || in_array($role, $this->additional_roles ?? [], true);
     }
 
+    /**
+     * DEC15-001: a self-registered account whose email address is not confirmed yet (a code
+     * was sent, the email is not verified). Accounts created by an administrator, through
+     * Google, or before email codes existed never match.
+     */
+    public function isAwaitingEmailVerification(): bool
+    {
+        return $this->role === 'requestor'
+            && $this->email_verified_at === null
+            && $this->otp_last_sent_at !== null;
+    }
+
+    /** DEC15-001: leaves out accounts still awaiting email verification (Account Verification, Users Management). */
+    public function scopeEmailConfirmed(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->whereNull('role')
+            ->orWhere('role', '!=', 'requestor')
+            ->orWhereNotNull('email_verified_at')
+            ->orWhereNull('otp_last_sent_at'));
+    }
+
     public function scopeWithAnyRole(Builder $query, array $roles): Builder
     {
         return $query->where(function (Builder $roleQuery) use ($roles): void {

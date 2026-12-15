@@ -71,7 +71,9 @@ class AdminController extends Controller
             $accountType = '';
         }
 
+        // DEC15-001: accounts still awaiting email verification are not listed.
         $query = User::query()
+            ->emailConfirmed()
             ->with('academicProgram')
             ->orderBy('surname')
             ->orderBy('first_name')

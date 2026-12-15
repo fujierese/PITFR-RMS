@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
  * Identity and Affiliation Verification: the documents each account type uploads, the
  * backend rules for them, and where they are stored (private disk only).
  *
- *   Student  — PIT Student ID + current Certificate of Registration (COR, academic period checked)
+ *   Student  — PIT Student ID (DEC15-001: no Certificate of Registration at sign-up)
  *   Faculty  — PIT Faculty ID + proof of current PIT affiliation (dated within the last 12 months)
  *   Staff    — PIT Staff ID   + proof of current PIT affiliation (dated within the last 12 months)
  *   Guest    — Government-issued ID only
@@ -25,6 +25,9 @@ use Illuminate\Validation\Rule;
 class AccountVerificationDocuments
 {
     public const MEMBER_TYPES = ['student', 'faculty', 'staff'];
+
+    /** DEC15-001: account types that upload a second (affiliation) document. Students do not (no COR). */
+    public const AFFILIATION_DOCUMENT_TYPES = ['faculty', 'staff'];
 
     public const MAX_KB = 5120;
 
@@ -81,7 +84,6 @@ class AccountVerificationDocuments
     public static function affiliationOptions(string $type): array
     {
         return match ($type) {
-            'student' => ['cor' => self::AFFILIATION_TYPES['cor']],
             'faculty', 'staff' => self::AFFILIATION_PROOFS,
             default => [],
         };
@@ -113,19 +115,20 @@ class AccountVerificationDocuments
             return $rules;
         }
 
-        if (self::isMember($type)) {
+        if (self::needsAffiliationDocument($type)) {
             $rules['verification_affiliation_type'] = ['required', Rule::in(array_keys(self::affiliationOptions($type)))];
             $rules['verification_affiliation'] = $file;
-        }
-        if ($type === 'student') {
-            $rules['cor_academic_year'] = ['required', Rule::in(self::academicYears())];
-            $rules['cor_semester'] = ['required', Rule::in(self::SEMESTERS)];
-        }
-        if (in_array($type, ['faculty', 'staff'], true)) {
+
             $rules['affiliation_document_date'] = ['required', 'date', 'before_or_equal:today', 'after_or_equal:' . now()->subYear()->toDateString()];
         }
 
         return $rules;
+    }
+
+    /** DEC15-001: only Faculty and Staff upload a proof of current affiliation; students give their Student ID only. */
+    public static function needsAffiliationDocument(?string $type): bool
+    {
+        return in_array($type, self::AFFILIATION_DOCUMENT_TYPES, true);
     }
 
     public static function messages(): array
@@ -138,12 +141,9 @@ class AccountVerificationDocuments
             'verification_id.max' => 'The ID must be 5 MB or smaller.',
             'verification_affiliation_type.required' => 'Choose the affiliation document you are uploading.',
             'verification_affiliation_type.in' => 'Choose one of the affiliation documents listed for your account type.',
-            'verification_affiliation.required' => 'Upload your Certificate of Registration or proof of current PIT affiliation. A PIT ID alone is not enough.',
+            'verification_affiliation.required' => 'Upload your proof of current PIT affiliation. A PIT ID alone is not enough.',
             'verification_affiliation.mimes' => 'The affiliation document must be a JPG, PNG or PDF file.',
             'verification_affiliation.max' => 'The affiliation document must be 5 MB or smaller.',
-            'cor_academic_year.required' => 'Choose the academic year shown on your COR.',
-            'cor_academic_year.in' => 'Your COR must be for the current academic year.',
-            'cor_semester.required' => 'Choose the semester shown on your COR.',
             'affiliation_document_date.required' => 'Enter the date your affiliation document was issued.',
             'affiliation_document_date.before_or_equal' => 'The document date cannot be in the future.',
             'affiliation_document_date.after_or_equal' => 'The document must be issued within the last 12 months to show current affiliation.',
@@ -174,13 +174,12 @@ class AccountVerificationDocuments
         ];
 
         if (self::enabled()) {
-            $columns['verification_affiliation_type'] = self::isMember($type) ? $request->input('verification_affiliation_type') : null;
-            $columns['verification_affiliation_file'] = self::isMember($type) ? ($files[] = self::store($request->file('verification_affiliation'))) : null;
-            $columns['verification_document_period'] = match (true) {
-                $type === 'student' => $request->input('cor_academic_year') . ', ' . $request->input('cor_semester'),
-                in_array($type, ['faculty', 'staff'], true) => 'Issued ' . Carbon::parse($request->input('affiliation_document_date'))->format('M j, Y'),
-                default => null,
-            };
+            $affiliation = self::needsAffiliationDocument($type);
+            $columns['verification_affiliation_type'] = $affiliation ? $request->input('verification_affiliation_type') : null;
+            $columns['verification_affiliation_file'] = $affiliation ? ($files[] = self::store($request->file('verification_affiliation'))) : null;
+            $columns['verification_document_period'] = $affiliation
+                ? 'Issued ' . Carbon::parse($request->input('affiliation_document_date'))->format('M j, Y')
+                : null;
         }
 
         return ['columns' => $columns, 'files' => $files];

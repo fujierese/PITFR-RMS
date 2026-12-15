@@ -39,9 +39,8 @@ trait SubmitsVerificationDocuments
         return match ($type) {
             'student' => [
                 'school_id_number' => '23-' . random_int(1000, 9999) . '-' . random_int(100, 999),
+                // DEC15-001: students give their PIT Student ID only (no COR).
                 'verification_id_type' => 'pit_student_id', 'verification_id' => $pdf('id.pdf'),
-                'verification_affiliation_type' => 'cor', 'verification_affiliation' => $pdf('cor.pdf'),
-                'cor_academic_year' => AccountVerificationDocuments::academicYears()[0], 'cor_semester' => '1st Semester',
             ],
             'faculty', 'staff' => [
                 'faculty_id' => $type === 'faculty' ? 'FAC-' . uniqid() : null,

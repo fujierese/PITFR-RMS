@@ -32,12 +32,15 @@ class AccountVerificationController extends Controller
     {
         abort_unless(User::verificationEnabled(), 404);
 
+        // DEC15-001: an account appears here only after its email address is verified.
         $pending = User::query()
+            ->emailConfirmed()
             ->where('verification_status', 'pending')
             ->orderBy('verification_submitted_at')
             ->get();
 
         $awaitingRequestor = User::query()
+            ->emailConfirmed()
             ->where('verification_status', 'documents_requested')
             ->latest('verified_at')
             ->limit(50)
@@ -61,6 +64,8 @@ class AccountVerificationController extends Controller
     /** Streams the private ID to the Supply Office; every view is logged. */
     public function file(User $user)
     {
+        abort_if($user->isAwaitingEmailVerification(), 404);
+
         return $this->stream($user, 'verification_id_file', 'verification_id_viewed', 'Viewed the uploaded ID for account verification.');
     }
 
@@ -68,6 +73,7 @@ class AccountVerificationController extends Controller
     public function affiliationFile(User $user)
     {
         abort_unless(Documents::enabled(), 404);
+        abort_if($user->isAwaitingEmailVerification(), 404);
 
         return $this->stream($user, 'verification_affiliation_file', 'verification_affiliation_viewed', 'Viewed the uploaded affiliation document for account verification.');
     }
@@ -96,6 +102,8 @@ class AccountVerificationController extends Controller
     public function decide(Request $request, User $user)
     {
         abort_unless(User::verificationEnabled(), 404);
+        // DEC15-001: no decision before the email address is verified.
+        abort_if($user->isAwaitingEmailVerification(), 404);
 
         $data = $request->validate([
             'decision' => ['required', 'in:approve,request_documents,reject'],
@@ -204,20 +212,22 @@ class AccountVerificationController extends Controller
         });
     }
 
-    /** PIT members need the matching ID and a current COR / proof of affiliation; a PIT ID alone is not enough. */
+    /**
+     * Faculty and Staff need the matching ID and a proof of current affiliation; a PIT ID alone
+     * is not enough. DEC15-001: students give their PIT Student ID only (no COR).
+     */
     private function approvalProblem(User $account, string $type): ?string
     {
         if (! $account->verification_id_file) {
             return 'There is no ID to review. Request the documents again.';
         }
-        if (! Documents::isMember($type)) {
+        if (! Documents::needsAffiliationDocument($type)) {
             return null;
         }
         if (! Documents::enabled() || ! $account->verification_affiliation_file) {
-            return 'A PIT ID alone does not prove current affiliation. Request the ' . ($type === 'student' ? 'Certificate of Registration' : 'proof of current affiliation') . '.';
+            return 'A PIT ID alone does not prove current affiliation. Request the proof of current affiliation.';
         }
-        $isCor = $account->verification_affiliation_type === 'cor';
-        if (($type === 'student') !== $isCor) {
+        if ($account->verification_affiliation_type === 'cor') {
             return 'The affiliation document does not match a ' . ucfirst($type) . ' account. Choose the matching category or request the right document.';
         }
 

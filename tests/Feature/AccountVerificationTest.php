@@ -56,10 +56,6 @@ class AccountVerificationTest extends TestCase
             'school_id_number' => '23-0098-635',
             'verification_id_type' => 'pit_student_id',
             'verification_id' => $this->idImage('pit-id.png'),
-            'verification_affiliation_type' => 'cor',
-            'verification_affiliation' => UploadedFile::fake()->create('cor.pdf', 300, 'application/pdf'),
-            'cor_academic_year' => AccountVerificationDocuments::academicYears()[0],
-            'cor_semester' => '1st Semester',
         ], $overrides);
     }
 
@@ -80,7 +76,9 @@ class AccountVerificationTest extends TestCase
     {
         $this->get(route('register'))->assertOk()
             ->assertSee('Identity and Affiliation Verification')
-            ->assertSee('Current Certificate of Registration (COR)')
+            // DEC15-001: no Certificate of Registration at sign-up.
+            ->assertDontSee('Current Certificate of Registration (COR)')
+            ->assertDontSee('name="cor_academic_year"', false)
             ->assertSee('Certificate of Employment (COE)')
             ->assertSee('Current Job Order (JO)')
             ->assertSee('PIT Student ID')
@@ -106,15 +104,12 @@ class AccountVerificationTest extends TestCase
         Storage::disk('local')->assertExists($user->verification_id_file);
     }
 
-    public function test_student_needs_the_pit_id_and_a_current_cor(): void
+    public function test_student_registers_with_the_pit_student_id_only_and_no_cor(): void
     {
-        // A PIT ID alone is not enough.
-        $this->post(route('register.post'), $this->registration($this->studentDocuments([
-            'verification_affiliation' => null, 'verification_affiliation_type' => null,
-        ])))->assertSessionHasErrors(['verification_affiliation', 'verification_affiliation_type']);
-        // A COR from an old academic year is refused.
-        $this->post(route('register.post'), $this->registration($this->studentDocuments(['cor_academic_year' => '2019-2020'])))
-            ->assertSessionHasErrors('cor_academic_year');
+        // DEC15-001: the PIT Student ID is required; a Certificate of Registration is not.
+        $this->post(route('register.post'), $this->registration($this->studentDocuments(['verification_id' => null])))
+            ->assertSessionHasErrors('verification_id')
+            ->assertSessionDoesntHaveErrors(['verification_affiliation', 'verification_affiliation_type', 'cor_academic_year', 'cor_semester']);
         // A guest ID is not a PIT Student ID.
         $this->post(route('register.post'), $this->registration($this->studentDocuments(['verification_id_type' => 'philsys'])))
             ->assertSessionHasErrors('verification_id_type');
@@ -126,10 +121,10 @@ class AccountVerificationTest extends TestCase
         $this->assertSame('outsider', $user->requestor_type, 'Guest rules apply until the Supply Office approves.');
         $this->assertSame('student', $user->claimed_requestor_type);
         $this->assertSame('pending', $user->verification_status);
-        $this->assertSame('cor', $user->verification_affiliation_type);
-        $this->assertSame(AccountVerificationDocuments::academicYears()[0] . ', 1st Semester', $user->verification_document_period);
+        $this->assertNull($user->verification_affiliation_type);
+        $this->assertNull($user->verification_affiliation_file);
+        $this->assertNull($user->verification_document_period);
         Storage::disk('local')->assertExists($user->verification_id_file);
-        Storage::disk('local')->assertExists($user->verification_affiliation_file);
     }
 
     public function test_faculty_and_staff_need_current_proof_of_affiliation(): void
@@ -254,8 +249,8 @@ class AccountVerificationTest extends TestCase
             ->assertSee('Upload the COR for the current semester.')->assertSee('Send for review');
 
         // The documents for the account type are required again.
-        $this->actingAs($requester)->post(route('requestor.settings.verification'), ['requestor_type' => 'student', 'verification_id_type' => 'pit_student_id', 'verification_id' => $this->idImage('id.png')])
-            ->assertSessionHasErrors('verification_affiliation');
+        $this->actingAs($requester)->post(route('requestor.settings.verification'), ['requestor_type' => 'student', 'verification_id_type' => 'pit_student_id'])
+            ->assertSessionHasErrors('verification_id');
         $this->actingAs($requester)->post(route('requestor.settings.verification'), $this->studentDocuments())->assertSessionHas('success');
         $this->assertSame('pending', $requester->fresh()->verification_status);
 

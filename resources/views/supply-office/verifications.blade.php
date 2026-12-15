@@ -11,7 +11,7 @@
     <div class="mx-auto max-w-6xl space-y-6">
         <div>
             <h1 class="text-2xl font-bold text-gray-800">Identity and Affiliation Verification</h1>
-            <p class="mt-1 text-sm text-gray-600">Review the ID and the Certificate of Registration or proof of current PIT affiliation together, then make one decision. The files are deleted after your decision; the result is kept.</p>
+            <p class="mt-1 text-sm text-gray-600">Review the ID (and, for Faculty and Staff, the proof of current PIT affiliation) together, then make one decision. The files are deleted after your decision; the result is kept.</p>
         </div>
 
         @foreach (['success' => 'border-emerald-200 bg-emerald-50 text-emerald-800', 'info' => 'border-blue-200 bg-blue-50 text-blue-800'] as $key => $classes)
@@ -33,10 +33,10 @@
                     $documents = [
                         ['label' => 'Identity', 'type' => $account->verificationIdTypeLabel() ?? 'ID', 'file' => $account->verification_id_file, 'url' => route('supply-office.verifications.file', $account)],
                     ];
-                    if ($isMember || (Docs::enabled() && $account->verification_affiliation_file)) {
+                    if (Docs::needsAffiliationDocument($claimed) || (Docs::enabled() && $account->verification_affiliation_file)) {
                         $documents[] = [
                             'label' => 'Affiliation',
-                            'type' => $account->verificationAffiliationTypeLabel() ?? ($claimed === 'student' ? 'Certificate of Registration' : 'Proof of current affiliation'),
+                            'type' => $account->verificationAffiliationTypeLabel() ?? 'Proof of current affiliation',
                             'file' => Docs::enabled() ? $account->verification_affiliation_file : null,
                             'url' => Docs::enabled() ? route('supply-office.verifications.affiliation-file', $account) : null,
                         ];
@@ -94,7 +94,7 @@
                             @csrf
                             <input type="hidden" name="decision" value="request_documents">
                             <label class="block text-xs font-semibold text-gray-600" for="more_{{ $account->id }}">What to send or replace</label>
-                            <textarea id="more_{{ $account->id }}" name="reason" required maxlength="500" rows="2" placeholder="e.g. Upload your COR for the current semester" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"></textarea>
+                            <textarea id="more_{{ $account->id }}" name="reason" required maxlength="500" rows="2" placeholder="e.g. Upload a clearer photo of your ID" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"></textarea>
                             <button type="submit" class="w-full rounded-lg border border-amber-400 bg-white px-4 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-50">Request Additional Documents</button>
                         </form>
 

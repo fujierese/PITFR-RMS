@@ -194,6 +194,18 @@ class RegistrationFormTest extends TestCase
             'contact_number' => '09171234567',
         ]);
 
+        // DEC15-001: an invalid Student ID is reported on its own field.
+        $response->assertSessionHasErrors(['school_id_number' => 'Please enter a valid Student ID.']);
+        $this->assertDatabaseMissing('users', ['username' => $email]);
+
+        $response = $this->post(route('register.post'), ['privacy_accepted' => '1',
+            'first_name' => 'John', 'middle_name' => '', 'surname' => 'Doe', 'username' => $email,
+            'password' => 'Password12345!', 'password_confirmation' => 'Password12345!',
+            'requestor_type' => 'student', 'college_id' => 1, 'department_id' => 1,
+            'school_id_number' => '23-0098-635', 'office_or_organization' => 'External Company',
+            'organization_type' => 'Private Organization', 'contact_number' => '09171234567',
+        ]);
+
         $response->assertRedirect(route('register.verify'));
         $this->assertDatabaseHas('users', ['username' => $email, 'role' => 'requestor', 'requestor_type' => 'outsider']);
     }
@@ -345,7 +357,8 @@ class RegistrationFormTest extends TestCase
         ]);
 
         $this->withSession(['registration_user_id' => $user->id]);
-        for ($attempt = 0; $attempt < 5; $attempt++) {
+        // DEC15-001: the code allows 5 attempts; the route stops floods after 10 requests a minute.
+        for ($attempt = 0; $attempt < 10; $attempt++) {
             $this->post(route('register.verify.post'), ['otp' => '000000'])
                 ->assertSessionHasErrors('otp');
         }
@@ -469,7 +482,7 @@ class RegistrationFormTest extends TestCase
                 'is_active' => true,
             ]))
             ->assertSessionHasErrors([
-                'username' => 'Unable to complete registration with the provided details.',
+                'username' => 'This email address is already registered.',
             ]);
 
         $this->assertDatabaseHas('users', [
@@ -500,7 +513,7 @@ class RegistrationFormTest extends TestCase
             'is_active' => false,
             'google_id' => 'forged-google',
         ]))->assertSessionHasErrors([
-            'username' => 'Unable to complete registration with the provided details.',
+            'username' => 'This email address is already registered.',
         ]);
 
         $this->assertDatabaseHas('users', [
@@ -541,11 +554,14 @@ class RegistrationFormTest extends TestCase
     {
         $this->post(route('register.post'), $this->studentData());
 
-        $this->post(route('register.verify.resend'))->assertSessionHas('status');
-        $this->post(route('register.verify.resend'))->assertSessionHas('status');
+        // DEC15-001: one new code per minute; the cooldown starts with the first code.
+        $this->post(route('register.verify.resend'))->assertSessionHasErrors('otp');
+        $this->travel(61)->seconds();
         $this->post(route('register.verify.resend'))->assertSessionHas('status');
         $this->post(route('register.verify.resend'))->assertSessionHasErrors('otp');
-        Mail::assertSent(RegistrationOtp::class, 4);
+        $this->travel(61)->seconds();
+        $this->post(route('register.verify.resend'))->assertSessionHas('status');
+        Mail::assertSent(RegistrationOtp::class, 3);
     }
 
     public function test_departments_endpoint_returns_only_selected_college_departments(): void

@@ -85,7 +85,8 @@ Route::get('/register', [AuthController::class, 'showRegister'])->name('register
 Route::post('/register', [AuthController::class, 'register'])->middleware(['guest', 'throttle:5,1'])->name('register.post');
 Route::get('/register/departments/{college}', [AuthController::class, 'departments'])->name('register.departments');
 Route::get('/register/verify', [AuthController::class, 'showVerify'])->name('register.verify');
-Route::post('/register/verify', [AuthController::class, 'verify'])->middleware('throttle:5,1')->name('register.verify.post');
+// DEC15-001: the code itself allows 5 attempts; the route limit only stops floods.
+Route::post('/register/verify', [AuthController::class, 'verify'])->middleware('throttle:10,1')->name('register.verify.post');
 Route::post('/register/verify/resend', [AuthController::class, 'resendOtp'])->name('register.verify.resend');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 // FIX-04: the host's security check can reload a POST as GET. Logging out still needs

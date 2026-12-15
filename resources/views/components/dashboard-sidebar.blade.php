@@ -180,7 +180,7 @@
             }
             // D4: Supply Office reviews uploaded IDs.
             if (\App\Models\User::verificationEnabled()) {
-                $pendingVerifications = \App\Models\User::query()->where('verification_status', 'pending')->count();
+                $pendingVerifications = \App\Models\User::query()->emailConfirmed()->where('verification_status', 'pending')->count();
                 $navigation[] = [
                     'key' => 'verifications',
                     'label' => 'Account Verification',

@@ -112,7 +112,7 @@ class OrganizationAffiliation
     public static function messages(): array
     {
         return [
-            'student_organization_id.required' => 'Choose your student organization.',
+            'student_organization_id.required' => 'Please select your Student Organization.',
             'student_organization_id.exists' => 'Choose one of the listed student organizations.',
             'org_position.required' => 'Choose your position in the organization.',
             'org_position.in' => 'Choose one of the listed positions.',

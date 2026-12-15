@@ -306,12 +306,23 @@ class AuthController extends Controller
         $guestRegistration = User::verificationEnabled()
             && in_array((string) $request->input('requestor_type', 'outsider'), ['', 'outsider'], true);
 
+        // DEC15-001: signing up again with an email address that was never verified continues
+        // that pending registration (same account, new code) instead of creating a duplicate.
+        $pendingAccount = $isGoogleRegistration ? null : User::query()
+            ->where('username', strtolower(trim((string) $request->input('username', ''))))
+            ->first();
+        if ($pendingAccount && ! $pendingAccount->isAwaitingEmailVerification()) {
+            $pendingAccount = null;
+        }
+
         $data = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'surname' => ['required', 'string', 'max:100'],
-            'username' => ['required', 'email', 'max:50', 'unique:users,username'],
-            'password' => [$isGoogleRegistration ? 'nullable' : 'required', 'string', PasswordRule::defaults(), 'confirmed'],
+            'username' => ['required', 'email', 'max:50', Rule::unique('users', 'username')->ignore($pendingAccount?->id)],
+            'password' => [$isGoogleRegistration ? 'nullable' : 'required', 'string', PasswordRule::defaults()],
+            // DEC15-001: the mismatch is reported under the confirmation field itself.
+            'password_confirmation' => [$isGoogleRegistration ? 'nullable' : 'required', 'same:password'],
             // QA-10: guests say which office, department or organization they represent and
             // its type; PIT members do not (their college and department are used).
             'office_or_organization' => [Rule::requiredIf($guestRegistration), 'nullable', 'string', 'max:191'],
@@ -335,9 +346,21 @@ class AuthController extends Controller
             // D4: claimed category; its documents are validated below.
             'requestor_type' => ['nullable', 'string', 'max:30'],
         ], [
-            'username.unique' => 'Unable to complete registration with the provided details.',
-            'contact_number.required' => 'Enter your mobile number.',
-            'school_id_number.regex' => 'Student ID must be in format: 23-0098-635 (2 digits - 4 digits - 3 digits)',
+            // DEC15-001: one clear message per field (shown under the field).
+            'required' => 'This field is required.',
+            'username.required' => 'This field is required.',
+            'username.email' => 'Please enter a valid email address.',
+            'username.max' => 'Please enter a valid email address.',
+            'username.unique' => 'This email address is already registered.',
+            'password.min' => 'Your password does not meet the required criteria.',
+            'password.password.letters' => 'Your password does not meet the required criteria.',
+            'password.password.mixed' => 'Your password does not meet the required criteria.',
+            'password.password.numbers' => 'Your password does not meet the required criteria.',
+            'password.password.symbols' => 'Your password does not meet the required criteria.',
+            'password.password.uncompromised' => 'Your password does not meet the required criteria.',
+            'password_confirmation.required' => 'This field is required.',
+            'password_confirmation.same' => 'Password confirmation does not match.',
+            'contact_number.required' => 'Contact Number is required.',
             'college_id.required' => 'Choose your college.',
             'department_id.required' => 'Choose your department.',
             'office_or_organization.required' => 'Enter your office, department or organization.',
@@ -368,7 +391,8 @@ class AuthController extends Controller
         $orgClaim = false;
         if ($verificationEnabled && AccountVerificationDocuments::isMember($claimedType)) {
             $details = $request->validate([
-                'school_id_number' => [Rule::requiredIf($claimedType === 'student'), 'nullable', 'string', 'max:50'],
+                // DEC15-001: same Student ID format as Users Management (e.g. 23-0098-635).
+                'school_id_number' => [Rule::requiredIf($claimedType === 'student'), 'nullable', 'string', 'max:50', 'regex:/^\d{2}-\d{4}-\d{3}$/'],
                 'faculty_id' => [Rule::requiredIf($claimedType === 'faculty'), 'nullable', 'string', 'max:50', Rule::unique('users', 'faculty_id')],
                 'staff_id' => ['nullable', 'string', 'max:50'],
                 'position' => ['nullable', 'string', 'max:100'],
@@ -380,7 +404,10 @@ class AuthController extends Controller
                     'nullable', 'integer', Rule::exists('student_organizations', 'id'),
                 ],
             ], [
-                'school_id_number.required' => 'Enter your Student ID.',
+                'required' => 'This field is required.',
+                'school_id_number.required' => 'This field is required.',
+                'school_id_number.regex' => 'Please enter a valid Student ID.',
+                'school_id_number.max' => 'Please enter a valid Student ID.',
                 'faculty_id.required' => 'Enter your Faculty ID.',
                 'faculty_id.unique' => 'This Faculty ID is already registered.',
                 'adviser_organization_id.required' => 'Choose the student organization you advise.',
@@ -452,9 +479,14 @@ class AuthController extends Controller
             $memberDetails = $orgColumns + ['position' => $orgColumns['org_affiliation_position']] + $memberDetails;
         }
 
+        // DEC15-001: the earlier, never-verified attempt's documents are replaced by the new ones.
+        $replacedFiles = $pendingAccount
+            ? array_values(array_filter([$pendingAccount->verification_id_file, $pendingAccount->verification_affiliation_file, $pendingAccount->org_affiliation_file ?? null]))
+            : [];
+
         try {
-        $user = DB::transaction(function () use ($data, $fullName, $org, $departmentName, $googleProfile, $isGoogleRegistration, $verificationEnabled, $claimedType, $documents, $privacyConsentEnabled, $memberDetails): User {
-            $user = User::create([
+        $user = DB::transaction(function () use ($data, $fullName, $org, $departmentName, $googleProfile, $isGoogleRegistration, $verificationEnabled, $claimedType, $documents, $privacyConsentEnabled, $memberDetails, $pendingAccount): User {
+            $attributes = [
                 'username' => strtolower(trim($data['username'])),
                 'password' => Hash::make($data['password'] ?? bin2hex(random_bytes(24))),
                 'name' => $fullName,
@@ -472,7 +504,35 @@ class AuthController extends Controller
                 'department_id' => $data['department_id'] ?? null,
                 'google_id' => $isGoogleRegistration ? ($googleProfile['google_id'] ?? null) : null,
                 'email_verified_at' => $isGoogleRegistration ? now() : null,
-            ]);
+            ];
+
+            if ($pendingAccount) {
+                // Same account, fresh details: earlier verification and organization claims are cleared first.
+                $locked = User::query()->whereKey($pendingAccount->id)->lockForUpdate()->firstOrFail();
+                $reset = [];
+                foreach (array_keys($locked->getAttributes()) as $column) {
+                    if (str_starts_with($column, 'verification_') || str_starts_with($column, 'org_affiliation_') || str_starts_with($column, 'claimed_')
+                        || in_array($column, ['faculty_id', 'staff_id', 'school_id_number', 'position'], true)) {
+                        $reset[$column] = null;
+                    }
+                }
+                // NOT NULL columns go back to their defaults instead of null.
+                if (array_key_exists('verification_status', $locked->getAttributes())) {
+                    $reset['verification_status'] = 'verified';
+                }
+                if (array_key_exists('claimed_faculty_adviser', $locked->getAttributes())) {
+                    $reset['claimed_faculty_adviser'] = false;
+                }
+                $attributes['password'] = Hash::make($data['password'] ?? bin2hex(random_bytes(24)));
+                $locked->forceFill($reset + [
+                    'otp_hash' => null,
+                    'otp_expires_at' => null,
+                    'otp_attempts' => 0,
+                ])->forceFill($attributes)->save();
+                $user = $locked;
+            } else {
+                $user = User::create($attributes);
+            }
 
             if ($privacyConsentEnabled) {
                 $user->forceFill(['privacy_accepted_at' => now()])->save();
@@ -487,7 +547,7 @@ class AuthController extends Controller
                 ])->save();
             }
 
-            $this->recordUserAudit(null, $user, 'user_created', 'Self-registered requestor account (claimed: ' . $claimedType . ').', [], [
+            $this->recordUserAudit(null, $user, $pendingAccount ? 'user_registration_resubmitted' : 'user_created', ($pendingAccount ? 'Registration resubmitted before email verification' : 'Self-registered requestor account') . ' (claimed: ' . $claimedType . ').', [], [
                 'name' => $user->name,
                 'username' => $user->username,
                 'role' => $user->role,
@@ -500,6 +560,7 @@ class AuthController extends Controller
             AccountVerificationDocuments::deleteFiles($documents['files']);
             throw $exception;
         }
+        AccountVerificationDocuments::deleteFiles($replacedFiles);
 
         if ($isGoogleRegistration) {
             $request->session()->forget(['google_registration_profile', 'google_registration_type']);
@@ -518,7 +579,14 @@ class AuthController extends Controller
         $user = $this->pendingRegistrationUser($request);
         abort_unless($user, 404);
 
-        return view('auth.verify-otp', ['email' => $user->username]);
+        return view('auth.verify-otp', [
+            'email' => $user->username,
+            'expiresAt' => $user->otp_expires_at,
+            'expired' => ! $user->otp_hash || $user->otp_expires_at?->isPast(),
+            'attemptsLeft' => max(0, self::OTP_MAX_ATTEMPTS - (int) $user->otp_attempts),
+            'resendWait' => $this->resendWaitSeconds($user),
+            'codeMinutes' => self::OTP_VALID_MINUTES,
+        ]);
     }
 
     public function verify(Request $request)
@@ -526,18 +594,28 @@ class AuthController extends Controller
         $user = $this->pendingRegistrationUser($request);
         abort_unless($user, 404);
 
-        $data = $request->validate(['otp' => ['required', 'digits:6']]);
+        $data = $request->validate(['otp' => ['required', 'digits:6']], [
+            'otp.required' => 'Enter the 6-digit code.',
+            'otp.digits' => 'The code has 6 digits.',
+        ]);
         if ($user->otp_expires_at?->isPast() || !$user->otp_hash) {
             return back()->withErrors(['otp' => 'This code has expired. Request a new code.']);
         }
 
-        if ($user->otp_attempts >= 5) {
-            return back()->withErrors(['otp' => 'Too many attempts. Request a new code.']);
+        if ($user->otp_attempts >= self::OTP_MAX_ATTEMPTS) {
+            return back()->withErrors(['otp' => 'Too many incorrect attempts. Request a new code.']);
         }
 
         if (!Hash::check($data['otp'], $user->otp_hash)) {
             $user->increment('otp_attempts');
-            return back()->withErrors(['otp' => 'The verification code is invalid.']);
+            $left = self::OTP_MAX_ATTEMPTS - (int) $user->otp_attempts;
+            if ($left <= 0) {
+                // DEC15-001: the code stops working after the last allowed attempt.
+                $user->forceFill(['otp_hash' => null, 'otp_expires_at' => null])->save();
+                return back()->withErrors(['otp' => 'Too many incorrect attempts. Request a new code.']);
+            }
+
+            return back()->withErrors(['otp' => 'The verification code is incorrect. ' . $left . ' ' . ($left === 1 ? 'attempt' : 'attempts') . ' left.']);
         }
 
         $user->forceFill([
@@ -550,9 +628,15 @@ class AuthController extends Controller
         // Identity and Affiliation Verification: confirming the email address does not verify
         // the account; only the Supply Office review of the documents does.
         $request->session()->forget('registration_user_id');
+        $this->recordUserAudit(null, $user, 'email_verified', 'Email address verified with the registration code.', [], ['email_verified_at' => (string) $user->email_verified_at]);
         Auth::login($user);
+        $request->session()->regenerate();
 
-        return redirect()->route('requestor.index')->with('success', 'Your email has been verified.');
+        $next = \App\Models\User::verificationEnabled() && $user->verification_status === 'pending'
+            ? ' Your account is now waiting for Account Verification by the Supply Office.'
+            : '';
+
+        return redirect()->route('requestor.index')->with('success', 'Your email has been verified.' . $next);
     }
 
     private function recordUserAudit(?User $actor, User $targetUser, string $action, string $details, array $oldValues, array $newValues): void
@@ -572,14 +656,18 @@ class AuthController extends Controller
         $user = $this->pendingRegistrationUser($request);
         abort_unless($user, 404);
 
-        $key = 'registration-otp:' . $user->id;
-        if (RateLimiter::tooManyAttempts($key, 3)) {
-            return back()->withErrors(['otp' => 'Please wait before requesting another code.']);
+        // DEC15-001: one new code per minute, at most 5 per hour.
+        if (($wait = $this->resendWaitSeconds($user)) > 0) {
+            return back()->withErrors(['otp' => 'Please wait ' . $wait . ' seconds before requesting another code.']);
         }
-        RateLimiter::hit($key, 60);
+        $key = 'registration-otp:' . $user->id;
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return back()->withErrors(['otp' => 'Too many codes were requested. Please try again in ' . max(1, (int) ceil(RateLimiter::availableIn($key) / 60)) . ' minutes.']);
+        }
+        RateLimiter::hit($key, 3600);
         $this->sendOtp($user, $request);
 
-        return back()->with('status', 'A new verification code was sent.');
+        return back()->with('status', 'A new verification code was sent. Earlier codes no longer work.');
     }
 
     public function departments(College $college)
@@ -594,16 +682,33 @@ class AuthController extends Controller
             ->first();
     }
 
+    /** DEC15-001: verification code rules. */
+    private const OTP_VALID_MINUTES = 10;
+
+    private const OTP_MAX_ATTEMPTS = 5;
+
+    private const OTP_RESEND_SECONDS = 60;
+
+    private function resendWaitSeconds(User $user): int
+    {
+        if (! $user->otp_last_sent_at) {
+            return 0;
+        }
+
+        return max(0, self::OTP_RESEND_SECONDS - (int) $user->otp_last_sent_at->diffInSeconds(now(), true));
+    }
+
     private function sendOtp(User $user, Request $request): void
     {
+        // A new code replaces (invalidates) every earlier one; only its hash is stored.
         $otp = (string) random_int(100000, 999999);
         $user->forceFill([
             'otp_hash' => Hash::make($otp),
-            'otp_expires_at' => now()->addMinutes(10),
+            'otp_expires_at' => now()->addMinutes(self::OTP_VALID_MINUTES),
             'otp_attempts' => 0,
             'otp_last_sent_at' => now(),
         ])->save();
-        Mail::to($user->username)->send(new RegistrationOtp($otp));
+        Mail::to($user->username)->send(new RegistrationOtp($otp, self::OTP_VALID_MINUTES, $user->name));
     }
 
     /** FIX-04: GET /logout (e.g. after the host's security check) - sign out through POST + CSRF. */

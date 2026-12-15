@@ -60,6 +60,8 @@ class AccountCategoryFieldsTest extends TestCase
 
     private function approveIdentity(User $user, string $type): void
     {
+        // DEC15-001: Account Verification only follows a verified email address.
+        $user->forceFill(['email_verified_at' => now()])->save();
         $this->actingAs($this->supply)->post(route('supply-office.verifications.decide', $user), [
             'decision' => 'approve', 'requestor_type' => $type, 'documents_checked' => '1',
         ])->assertSessionHasNoErrors();

@@ -14,7 +14,7 @@
     <div class="grid gap-4 sm:grid-cols-2">
         <div data-for-category="student">
             <label for="school_id_number" class="reg-label">Student ID <span class="reg-required" aria-hidden="true">*</span></label>
-            <input id="school_id_number" type="text" name="school_id_number" value="{{ old('school_id_number') }}" maxlength="50" placeholder="23-0098-635" class="reg-input">
+            <input id="school_id_number" type="text" name="school_id_number" value="{{ old('school_id_number') }}" maxlength="50" placeholder="23-0098-635" pattern="\d{2}-\d{4}-\d{3}" title="Format: 23-0098-635" class="reg-input">
         </div>
         <div data-for-category="faculty">
             <label for="faculty_id" class="reg-label">Faculty ID <span class="reg-required" aria-hidden="true">*</span></label>
@@ -62,7 +62,7 @@
                     </label>
                 @endforeach
             </div>
-            @error('org_representative')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
+            @error('org_representative')<p class="mt-1 text-xs font-medium text-red-600" data-server-error>{{ $message }}</p>@enderror
         </div>
 
         <p class="hidden rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700" data-org-no-message role="status">{{ Org::NO_AFFILIATION_MESSAGE }}</p>
@@ -79,7 +79,7 @@
                             <option value="{{ $organization->id }}" @selected((string) old('student_organization_id') === (string) $organization->id)>{{ $organization->name }}</option>
                         @endforeach
                     </select>
-                    @error('student_organization_id')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
+                    @error('student_organization_id')<p class="mt-1 text-xs font-medium text-red-600" data-server-error>{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="org_position" class="reg-label">Position in Organization <span class="reg-required" aria-hidden="true">*</span></label>
@@ -89,7 +89,7 @@
                             <option value="{{ $position }}" @selected(old('org_position') === $position)>{{ $position }}</option>
                         @endforeach
                     </select>
-                    @error('org_position')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
+                    @error('org_position')<p class="mt-1 text-xs font-medium text-red-600" data-server-error>{{ $message }}</p>@enderror
                 </div>
             </div>
             <div class="space-y-3 rounded-xl border border-slate-200 p-4">
@@ -117,7 +117,7 @@
                         <label for="org_affiliation_document" class="reg-label">Document photo or scan</label>
                         <input id="org_affiliation_document" type="file" name="org_affiliation_document" accept=".jpg,.jpeg,.png,.pdf" class="reg-input py-2" data-org-field data-org-evidence>
                         <p class="reg-hint">JPG, PNG or PDF, up to 5 MB. Deleted after the review.</p>
-                        @error('org_affiliation_document')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
+                        @error('org_affiliation_document')<p class="mt-1 text-xs font-medium text-red-600" data-server-error>{{ $message }}</p>@enderror
                     </div>
                 </div>
             </div>

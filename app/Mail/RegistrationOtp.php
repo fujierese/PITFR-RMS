@@ -12,7 +12,7 @@ class RegistrationOtp extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public string $otp)
+    public function __construct(public string $otp, public int $minutes = 10, public ?string $recipientName = null)
     {
     }
 
