@@ -86,6 +86,9 @@ class ReservationQueues
         foreach ($requests as $request) {
             $list = null;
             if ($isCustodian) {
+                if ($request->isAwaitingIgpReview()) {
+                    continue; // DEC15-002: outsider inquiries reach custodians only after IGP forwards them
+                }
                 $venues = array_values(array_filter($request->getVenueNames(), fn ($n) => in_array(mb_strtolower(trim($n)), $ownVenues, true)));
                 $equipment = $hasEquipment ? $request->getAssignedEquipmentForCustodian($user->id) : [];
                 if ($venues === [] && $equipment === []) {

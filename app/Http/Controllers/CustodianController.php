@@ -52,15 +52,18 @@ class CustodianController extends Controller
             'total' => $allRequests->count(),
             'pending' => $custodianType === 'equipment'
                 ? $allRequests->where('custodian_status', 'pending')->count()
-                : $allRequests->where($custodianType . '_status', 'pending')->count(),
+                : $allRequests->whereIn('id', \App\Support\ReservationQueues::for($user)['pending'])->count(),
             'approved' => $custodianType === 'equipment'
                 ? $allRequests->where('custodian_status', 'approved')->count()
                 : $allRequests->where($custodianType . '_status', 'approved')->count(),
         ];
+        // DEC15-002: a venue custodian's "waiting for review" is their own Pending list, so a
+        // venue they already confirmed (or one with the Supply Office) is not counted again.
+        $venuePendingIds = $custodianType === 'equipment' ? [] : \App\Support\ReservationQueues::for($user)['pending'];
         $reviewRequiredRequests = $allRequests->filter(fn ($requestItem) => $requestItem->status === 'pending'
             && ($custodianType === 'equipment'
                 ? $requestItem->custodian_status === 'pending'
-                : $requestItem->venue_status === 'pending'));
+                : in_array($requestItem->id, $venuePendingIds, true)));
         $reviewRequiredCount = $reviewRequiredRequests->count();
         $reviewRequiredRequests = $reviewRequiredRequests
             ->sortBy(fn ($requestItem) => $requestItem->getRequestedStartDateTime()->timestamp)
@@ -578,14 +581,13 @@ class CustodianController extends Controller
             return FacilityRequest::with(['requester', 'requestVenues.venue', 'requestEquipment.requestVenue.venue', 'requestEquipment.equipment', 'reservationSchedule'])
                 ->upcomingReservation()
                 ->visibleToCustodians() // B: outsider inquiries reach custodians only after IGP forwards them
-                ->where(function ($stageQuery): void {
-                    $stageQuery->where('status', 'approved')
-                        ->orWhere(function ($pendingQuery): void {
-                            $pendingQuery->where('status', 'pending')
-                                ->where('venue_status', 'pending')
-                                ->where('supply_office_review_status', 'pending');
-                        });
-                })
+                // DEC15-002: keep a request after the venue custodian confirms it (still pending
+                // while the Supply Office verifies availability, equipment is reviewed and final
+                // approval is given) and while it is being rescheduled. The Pending / For
+                // Rescheduling / For Revision / Confirmed lists (ReservationQueues) decide where
+                // it shows; this used to keep only untouched pending requests, so confirmed
+                // ones vanished from Confirmed Requests until the final approval.
+                ->whereIn('status', ['pending', 'needs_reschedule', 'approved'])
                 ->where(function ($query) use ($venueIds, $venueNames) {
                 $query->whereHas('requestVenues', function ($venueQuery) use ($venueIds) {
                     $venueQuery->whereIn('venue_id', $venueIds);
