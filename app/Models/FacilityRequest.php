@@ -48,8 +48,10 @@ class FacilityRequest extends Model
     ];
 
     /**
-     * B: outsider inquiry stages, in order. Outsider → IGP → Venue Custodian →
-     * Supply Office → IGP (requirements) → Supply Office (confirmation).
+     * B / DEC15-001 §5: outsider inquiry stages, in order. Submitted (IGP intake) →
+     * Facility Custodian verification → Supply Office availability verification →
+     * Final Approval by the PIT Supply Office Admin (subject to requirements) →
+     * IGP Coordination (Request Letter requirements, optional schedule hold) → Confirmed.
      */
     public const OUTSIDER_STAGES = [
         'submitted' => 'Submitted',
@@ -57,8 +59,9 @@ class FacilityRequest extends Model
         'custodian_review' => 'Under Custodian Review',
         'endorsed' => 'Endorsed — Under Supply Office Review',
         'not_endorsed' => 'Not Endorsed — Under Supply Office Review',
-        'approved' => 'Approved — Awaiting IGP Coordination',
-        'igp_coordination' => 'For IGP Coordination',
+        'availability_verified' => 'Availability Verified — Awaiting Final Approval',
+        'approved' => 'Final Approval Granted — Subject to Requirements',
+        'igp_coordination' => 'IGP Coordination — Requirements in Progress',
         'confirmed' => 'Confirmed',
         'rejected' => 'Rejected',
         'cancelled' => 'Cancelled',
@@ -97,7 +100,8 @@ class FacilityRequest extends Model
                 $next = 'cancelled';
             } elseif ($request->isDirty('supply_office_review_status') && $request->supply_office_review_status === 'confirmed'
                 && in_array($stage, ['endorsed', 'not_endorsed', 'custodian_review'], true)) {
-                $next = 'approved';
+                // DEC15-001 §5: availability verification is not an approval; Final Approval follows.
+                $next = 'availability_verified';
             } elseif ($request->isDirty('venue_status') && $stage === 'custodian_review') {
                 $next = match ($request->venue_status) {
                     'approved' => 'endorsed',
@@ -105,7 +109,7 @@ class FacilityRequest extends Model
                     default => $stage,
                 };
             } elseif ($request->isDirty('venue_status') && $request->venue_status === 'pending'
-                && in_array($stage, ['endorsed', 'not_endorsed', 'approved'], true)) {
+                && in_array($stage, ['endorsed', 'not_endorsed', 'availability_verified', 'approved'], true)) {
                 // A new schedule goes back to the venue custodian.
                 $next = 'custodian_review';
             }
@@ -190,11 +194,49 @@ class FacilityRequest extends Model
             in_array($this->status, ['approved', 'completed'], true) => 'confirmed',
             $this->status === 'rejected' => 'rejected',
             in_array($this->status, ['cancelled', 'expired'], true) => 'cancelled',
-            $this->supply_office_review_status === 'confirmed' => 'approved',
+            $this->supply_office_review_status === 'confirmed' => 'availability_verified',
             $this->venue_status === 'approved' => 'endorsed',
             in_array($this->venue_status, ['rejected', 'needs_reschedule'], true) => 'not_endorsed',
             default => 'custodian_review',
         };
+    }
+
+    /** DEC15-001 §5: availability verified; the PIT Supply Office Admin's Final Approval is next. */
+    public function awaitingOutsiderFinalApproval(): bool
+    {
+        return $this->isOutsiderInquiry() && $this->status === 'pending' && $this->outsider_stage === 'availability_verified';
+    }
+
+    /** DEC15-001 §5: Final Approval was granted subject to requirements (not yet Confirmed). */
+    public function outsiderFinalApprovalGranted(): bool
+    {
+        return $this->isOutsiderInquiry()
+            && in_array($this->outsider_stage, self::OUTSIDER_HOLD_STAGES, true)
+            && ($this->approved_by_id || $this->approved_by);
+    }
+
+    /**
+     * An inquiry approved under the earlier order (Supply Office approval, IGP coordination,
+     * then Supply Office confirmation) still ends with the Supply Office confirmation.
+     */
+    public function isLegacyOutsiderConfirmation(): bool
+    {
+        return $this->isOutsiderInquiry() && $this->status === 'pending'
+            && $this->outsider_stage === 'igp_coordination'
+            && ! $this->approved_by_id && ! $this->approved_by;
+    }
+
+    /** Why the Final Approval action does not apply to this outsider inquiry now (null when it does). */
+    public function outsiderFinalApprovalBlocker(): ?string
+    {
+        if (! $this->isOutsiderInquiry() || $this->awaitingOutsiderFinalApproval() || $this->isLegacyOutsiderConfirmation()) {
+            return null;
+        }
+        if ($this->outsiderFinalApprovalGranted()) {
+            return 'Final approval was already granted, subject to requirements. IGP is coordinating the Request Letter and other requirements; the reservation is confirmed once they are completed and verified.';
+        }
+
+        return 'This outsider inquiry is not ready for final approval yet (' . ($this->outsiderStageLabel() ?? 'in progress') . '). Supply Office availability verification comes first.';
     }
 
     /** Waiting for IGP: not yet visible to custodians. */

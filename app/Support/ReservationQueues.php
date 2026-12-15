@@ -170,6 +170,12 @@ class ReservationQueues
         }
         if (in_array($request->supply_office_review_status, [null, 'confirmed'], true) && $request->venue_status === 'approved') {
             if ($isFinalApprover) {
+                // DEC15-001 §5: an outsider inquiry already given Final Approval (or not yet
+                // verified) is with IGP / the client, not waiting for the Admin.
+                if ($request->isOutsiderInquiry() && $request->outsiderFinalApprovalBlocker() !== null) {
+                    return null;
+                }
+
                 return $request->equipment_status === 'approved' ? 'final_approval' : null;
             }
 

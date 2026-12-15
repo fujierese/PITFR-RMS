@@ -138,19 +138,21 @@
     $isOutsiderWorkflow = $request->isOutsiderInquiry();
 
     // The displayed sequence follows the requestor classification.
+    // DEC15-001 §5 (outsiders): Submitted (incl. IGP intake) → Facility Verification →
+    // Supply Office Availability Verification → Final Approval → IGP Coordination → Confirmed.
     $workflowSteps = [['label' => 'Submitted', 'key' => 'submitted']];
-    if ($isOutsiderWorkflow) {
-        $workflowSteps[] = ['label' => 'IGP Verification', 'key' => 'igp_review'];
-    }
-    $workflowSteps[] = ['label' => $isOutsiderWorkflow ? 'Facility Custodian Verification' : 'Facility Verification', 'key' => 'venue'];
+    $workflowSteps[] = ['label' => 'Facility Verification', 'key' => 'venue'];
     $workflowSteps[] = ['label' => 'Supply Office Availability Verification', 'key' => 'supply_office'];
     if ($hasEquipmentReview) {
         $workflowSteps[] = ['label' => 'Equipment Review', 'key' => 'equipment'];
     }
+    $workflowSteps[] = ['label' => 'Final Approval', 'key' => 'approval'];
     if ($isOutsiderWorkflow) {
         $workflowSteps[] = ['label' => 'IGP Coordination', 'key' => 'igp_coordination'];
+        $workflowSteps[] = ['label' => 'Confirmed', 'key' => 'confirmed'];
     }
-    $workflowSteps[] = ['label' => 'Final Approval', 'key' => 'approval'];
+    $outsiderFinalGranted = $isOutsiderWorkflow && $request->outsiderFinalApprovalGranted();
+    $outsiderConfirmed = $isOutsiderWorkflow && in_array($request->status, ['approved', 'completed'], true);
 
     // QA-4: the Venue Check stage shows what actually happened. A venue that needs another
     // schedule, or a suggested new schedule, is not a failed check; only a rejection is.
@@ -181,7 +183,7 @@
     }
 
     $workflowStatuses = [
-        'submitted' => 'approved',
+        'submitted' => $isOutsiderWorkflow && $request->status === 'pending' && $request->isAwaitingIgpReview() ? 'pending' : 'approved',
         'supply_office' => $supplyOfficeReviewStatus === 'confirmed'
             ? 'approved'
             : ($supplyOfficeReviewStatus === 'unavailable' ? 'warning' : 'pending'),
@@ -189,11 +191,9 @@
         'equipment' => in_array($request->status, ['approved', 'completed'], true)
             ? 'approved'
             : ($request->equipment_status === 'rejected' ? 'rejected' : ($equipmentStageComplete ? 'approved' : 'pending')),
-        'igp_review' => $isOutsiderWorkflow && ! $request->isAwaitingIgpReview() ? 'approved' : 'pending',
-        'igp_coordination' => in_array($request->outsider_stage, ['igp_coordination', 'confirmed'], true) || in_array($request->status, ['approved', 'completed'], true)
-            ? 'approved'
-            : 'pending',
-        'approval' => $request->status === 'approved' || $request->status === 'completed'
+        'igp_coordination' => $outsiderConfirmed ? 'approved' : 'pending',
+        'confirmed' => $outsiderConfirmed ? 'approved' : 'pending',
+        'approval' => $request->status === 'approved' || $request->status === 'completed' || $outsiderFinalGranted
             ? 'approved'
             : ($request->status === 'rejected' && $request->venue_status !== 'rejected' && $request->equipment_status !== 'rejected' ? 'rejected' : 'pending'),
         'lifecycle' => $reservationLifecycleState === 'completed' ? 'approved' : 'pending',
@@ -219,7 +219,7 @@
         $request->status === 'rejected' && $request->venue_status === 'rejected' => 'Rejected at Facility Review',
         $request->status === 'rejected' && $hasAdditionalEquipment && $request->equipment_status === 'rejected' => 'Rejected at Equipment Review',
         $request->status === 'rejected' => 'Rejected at Final Approval',
-        $request->status === 'approved' || $request->status === 'completed' => 'Approved',
+        $request->status === 'approved' || $request->status === 'completed' => $isOutsiderWorkflow ? 'Confirmed' : 'Approved',
         default => collect($workflowSteps)->firstWhere('key', $currentWorkflowKey)['label'] ?? 'Submitted',
     };
     $pendingEquipmentReviewers = collect($custodialEndorsementGroups ?? [])
@@ -246,19 +246,30 @@
             . ($pendingEquipmentReviewers !== '' ? ': ' . $pendingEquipmentReviewers : '') . '.',
         default => 'Waiting for the designated Supply Office approver to make the final decision.',
     };
-    // B: outsider inquiries spend time with IGP, which the internal workflow does not have.
+    // B / DEC15-001 §5: outsider inquiries also spend time with IGP.
     if ($request->status === 'pending' && $request->isOutsiderInquiry()) {
         if ($request->isAwaitingIgpReview()) {
-            $currentWorkflowKey = 'igp_review';
+            $currentWorkflowKey = 'submitted';
             $workflowStageLabel = $request->outsiderStageLabel();
             $workflowNextAction = 'Waiting for IGP to review the inquiry and forward it to the facility custodian.';
-        } elseif ($request->outsider_stage === 'approved' && $currentWorkflowKey === 'approval') {
+        } elseif ($outsiderFinalGranted && $request->outsider_stage === 'approved') {
             $currentWorkflowKey = 'igp_coordination';
             $workflowStageLabel = $request->outsiderStageLabel();
-            $workflowNextAction = 'Waiting for IGP to inform the client of the payment and other requirements.';
+            $workflowNextAction = 'Final Approval granted, subject to requirements. Waiting for IGP to send the Request Letter Submission Instructions.';
+        } elseif ($outsiderFinalGranted) {
+            $currentWorkflowKey = 'igp_coordination';
+            $workflowStageLabel = $request->outsiderStageLabel();
+            $workflowNextAction = 'The client completes the Request Letter requirements with IGP; IGP confirms the reservation once they are verified.';
+        } elseif ($request->outsider_stage === 'approved' && $currentWorkflowKey === 'approval') {
+            // Approved under the earlier order: IGP coordinates, then the Supply Office gives Final Approval.
+            $workflowStageLabel = $request->outsiderStageLabel();
+            $workflowNextAction = 'Waiting for IGP to send the Request Letter Submission Instructions; the Supply Office then gives the Final Approval.';
         } elseif ($request->outsider_stage === 'igp_coordination' && $currentWorkflowKey === 'approval') {
             $workflowStageLabel = $request->outsiderStageLabel();
-            $workflowNextAction = 'The client completes the requirements with IGP; the Supply Office then confirms the reservation.';
+            $workflowNextAction = 'The client completes the Request Letter requirements with IGP; the Supply Office then gives the Final Approval.';
+        } elseif ($currentWorkflowKey === 'approval') {
+            $workflowStageLabel = $request->outsiderStageLabel();
+            $workflowNextAction = 'Waiting for Final Approval by the PIT Supply Office Admin, subject to requirements.';
         }
     }
     $requestDateLabel = $request->date_requested ? \Carbon\Carbon::parse($request->date_requested)->format('M j, Y') : 'N/A';
@@ -278,7 +289,7 @@
     if ($request->igp_receipt_file) {
         $requestDocuments[] = [
             'type' => 'receipt',
-            'label' => 'Payment Receipt',
+            'label' => 'Requirements Document',
             'filename' => $request->igp_receipt_file,
             'is_pdf' => strtolower(pathinfo((string) $request->igp_receipt_file, PATHINFO_EXTENSION)) === 'pdf',
         ];
@@ -395,16 +406,26 @@
         $approvalTone = 'amber';
         $currentApprover = 'IGP';
         $nextStep = 'IGP Review';
+    } elseif ($request->status === 'pending' && $request->awaitingOutsiderFinalApproval()) {
+        $approvalTitle = 'Availability verified';
+        $approvalBody = 'The Supply Office verified the facility and schedule. The PIT Supply Office Admin gives the Final Approval next, subject to requirements.';
+        $approvalTone = 'amber';
+        $currentApprover = 'PIT Supply Office Admin';
+        $nextStep = 'Final Approval';
     } elseif ($request->status === 'pending' && in_array($request->outsider_stage, \App\Models\FacilityRequest::OUTSIDER_HOLD_STAGES, true)) {
+        $outsiderGranted = $request->outsiderFinalApprovalGranted();
         $approvalTitle = $request->outsider_stage === 'approved'
-            ? 'Approved, subject to requirements'
-            : 'Complete the requirements with IGP';
+            ? ($outsiderGranted ? 'Final Approval granted, subject to requirements' : 'Approved, subject to requirements')
+            : 'Complete the Request Letter requirements with IGP';
         $approvalBody = $request->outsider_stage === 'approved'
-            ? 'The Supply Office approved the inquiry. IGP will contact you about payment and other requirements. The reservation is confirmed only after these are completed.'
-            : 'IGP has sent the requirements. Once they are completed through the institution\'s official procedure, the Supply Office confirms the reservation.';
+            ? 'IGP will send you the Request Letter Submission Instructions. The reservation is confirmed only after the requirements are completed and verified.'
+            : 'IGP has sent the Request Letter Submission Instructions. '
+                . ($outsiderGranted
+                    ? 'The reservation is confirmed once IGP verifies that the requirements are complete.'
+                    : 'Once they are completed, the Supply Office gives the Final Approval.');
         $approvalTone = 'amber';
         $currentApprover = $request->outsider_stage === 'approved' ? 'IGP' : 'Client and IGP';
-        $nextStep = 'Supply Office Confirmation';
+        $nextStep = $outsiderGranted ? 'Confirmation' : 'Final Approval';
     } elseif (
         $request->status === 'pending'
         && $request->venue_status === 'pending'
@@ -503,9 +524,10 @@
         && $request->equipment_status === 'approved'
         && $equipmentStageComplete
         && !$pendingChangeRequest;
-    $adminAwaitingPayment = $adminFinalReady
-        && $request->isOutsiderInquiry()
-        && $request->outsider_stage !== 'igp_coordination';
+    // DEC15-001 §5: why an outsider inquiry cannot get Final Approval now (null when it can).
+    $adminOutsiderBlocker = $adminFinalReady && $request->isOutsiderInquiry()
+        ? $request->outsiderFinalApprovalBlocker()
+        : null;
     $adminAwaitingVerification = $adminFinalReady
         && $request->requester
         && ! $request->requester->isVerified();
@@ -1501,11 +1523,8 @@
                                     <input type="hidden" name="decision" value="available">
                                     @if($request->isOutsiderInquiry())
                                         <div class="mb-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
-                                            <p class="font-semibold">Outsider inquiry: approval is subject to requirements</p>
-                                            <p class="mt-1 text-xs">IGP then informs the client of the payment and other requirements. The reservation is confirmed only after they are completed.</p>
-                                            <label for="outsider_hold_until_{{ $request->id }}" class="mt-2 block text-xs font-semibold">Hold the schedule until (optional requirements deadline)</label>
-                                            <input id="outsider_hold_until_{{ $request->id }}" type="date" name="outsider_hold_until" min="{{ now()->toDateString() }}" value="{{ old('outsider_hold_until') }}" class="mt-1 rounded-lg border border-sky-300 bg-white px-2 py-1 text-sm">
-                                            <p class="mt-1 text-xs">While held, internal requests cannot book this facility and time. Leave blank for no hold.</p>
+                                            <p class="font-semibold">Outsider inquiry: availability verification only</p>
+                                            <p class="mt-1 text-xs">Final Approval by the PIT Supply Office Admin follows, subject to requirements. IGP then coordinates the Request Letter requirements and any schedule hold.</p>
                                         </div>
                                     @endif
                                     @if($request->is_emergency)
@@ -1555,8 +1574,8 @@
                                         <span class="mt-1 block">No custodian is assigned to: {{ implode(', ', $request->getEquipmentItemsWithoutCustodian()) }}. Assign one in Equipment management so it can be reviewed.</span>
                                     @endif
                                 </div>
-                            @elseif($adminAwaitingPayment)
-                                <div class="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">Confirmation is disabled until IGP informs the client of the payment and other requirements (For IGP Coordination).</div>
+                            @elseif($adminOutsiderBlocker)
+                                <div class="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">{{ $adminOutsiderBlocker }}</div>
                             @elseif($adminAwaitingVerification)
                                 <div class="sm:col-span-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
                                     Final approval is disabled until the requester's ID is verified.
@@ -1577,7 +1596,7 @@
                                     @endif
                                     <button type="button" onclick="handleFinalApproval(event)"
                                             class="w-full inline-flex items-center justify-center rounded-2xl bg-emerald-600 text-white px-5 py-3 text-sm font-semibold shadow-sm transition hover:bg-emerald-700">
-                                        Approve Reservation
+                                        {{ $request->awaitingOutsiderFinalApproval() ? 'Grant Final Approval (Subject to Requirements)' : 'Approve Reservation' }}
                                     </button>
                                 </form>
                                 @endif

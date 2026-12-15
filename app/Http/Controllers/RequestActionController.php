@@ -667,12 +667,14 @@ class RequestActionController extends Controller
                 return redirect()->back()->withErrors($message);
             }
 
-            if ($facilityRequest->isOutsiderInquiry() && $facilityRequest->outsider_stage !== 'igp_coordination') {
+            // DEC15-001 §5: an outsider inquiry gets Final Approval right after availability
+            // verification (subject to requirements); IGP coordination follows it.
+            if ($blocker = $facilityRequest->outsiderFinalApprovalBlocker()) {
                 DB::rollBack();
                 if ($request->expectsJson()) {
-                    return response()->json(['message' => 'IGP must first inform the client of the payment and other institutional requirements (For IGP Coordination) before the Supply Office confirms the reservation.'], 409);
+                    return response()->json(['message' => $blocker], 409);
                 }
-                return redirect()->back()->withErrors('IGP must first inform the client of the payment and other institutional requirements (For IGP Coordination) before the Supply Office confirms the reservation.');
+                return redirect()->back()->withErrors($blocker);
             }
 
             if ($facilityRequest->requester && ! $facilityRequest->requester->isVerified()) {
@@ -706,6 +708,19 @@ class RequestActionController extends Controller
                     return response()->json(['message' => 'The urgent supporting document must be validated before approval.'], 409);
                 }
                 return redirect()->back()->withErrors('Validate the urgent supporting document before final approval.');
+            }
+
+            if ($facilityRequest->awaitingOutsiderFinalApproval()) {
+                $outsiders = app(\App\Services\OutsiderReservations::class);
+                $outsiders->grantFinalApproval($facilityRequest, $user);
+                DB::commit();
+                $outsiders->notifyFinalApproval($facilityRequest->fresh(), $user);
+                $message = 'Final approval granted, subject to requirements. IGP now coordinates the Request Letter and other requirements with the client; the reservation is confirmed once they are completed.';
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => $message]);
+                }
+
+                return redirect()->route('supply-office.index')->with('success', $message);
             }
 
             $originalStatus = $facilityRequest->status;

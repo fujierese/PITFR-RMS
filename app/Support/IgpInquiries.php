@@ -11,8 +11,9 @@ use Illuminate\Support\Facades\Schema;
  * dashboard and the sidebar so both always agree.
  *
  *   new       New Inquiries         submitted / under IGP review (IGP acts: forward)
- *   approved  Approved Requests     Supply Office approved; IGP informs the outsider
- *   ongoing   Ongoing Coordination  IGP coordinating requirements; reports completion
+ *   approved  Approved Requests     Final Approval granted (subject to requirements); IGP sends
+ *                                   the Request Letter instructions and may hold the schedule
+ *   ongoing   Ongoing Coordination  IGP coordinating requirements; confirms once completed
  *   closed    Completed / Closed    confirmed, rejected, cancelled, expired (by actual status)
  *
  * Inquiries with the Venue Custodian or Supply Office are shown read-only under New
@@ -27,11 +28,11 @@ class IgpInquiries
         ],
         'approved' => [
             'label' => 'Approved Requests',
-            'hint' => 'Approved by the Supply Office. Inform the outsider, communicate the institutional requirements (payment is arranged outside PITFR), and start coordination.',
+            'hint' => 'Final Approval granted by the PIT Supply Office Admin, subject to requirements. Send the Request Letter Submission Instructions and, if needed, hold the schedule until the requirements deadline.',
         ],
         'ongoing' => [
             'label' => 'Ongoing Coordination',
-            'hint' => 'Follow up on outstanding requirements, monitor compliance, and report completed requirements to the Supply Office for final confirmation.',
+            'hint' => 'Follow up on the Request Letter requirements, update the schedule hold if needed, and confirm the reservation once the requirements are completed and verified.',
         ],
         'closed' => [
             'label' => 'Completed / Closed',
@@ -75,7 +76,7 @@ class IgpInquiries
             'approved' => 'approved',
             'igp_coordination' => 'ongoing',
             'confirmed', 'rejected', 'cancelled' => 'closed',
-            default => 'in_review', // custodian_review, endorsed, not_endorsed
+            default => 'in_review', // custodian_review, endorsed, not_endorsed, availability_verified
         };
     }
 
@@ -96,7 +97,7 @@ class IgpInquiries
             return 'Expired';
         }
         $stage = $request->inferredOutsiderStage();
-        if ($stage === 'igp_coordination' && $request->igp_requirements_reported_at) {
+        if ($stage === 'igp_coordination' && $request->igp_requirements_reported_at && ! $request->outsiderFinalApprovalGranted()) {
             return 'Requirements Reported — Awaiting Supply Office Confirmation';
         }
 

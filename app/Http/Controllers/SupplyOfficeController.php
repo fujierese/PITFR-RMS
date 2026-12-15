@@ -136,10 +136,8 @@ class SupplyOfficeController extends Controller
             // Suggest a New Schedule (supply-office.requests.revise).
             'decision' => ['required', 'in:available'],
             'notes' => ['nullable', 'string', 'max:1000'],
-            // B: optional deadline for an approved outsider inquiry to meet its requirements.
-            'outsider_hold_until' => ['nullable', 'date', 'after_or_equal:today'],
+            // DEC15-001 §3: the schedule hold is set by the IGP Coordinator, not here.
         ], [
-            'outsider_hold_until.after_or_equal' => 'The requirements deadline cannot be in the past.',
             'decision.in' => 'Mark Unavailable is no longer used. If the facility cannot be used, suggest a new schedule instead.',
         ]);
 
@@ -225,14 +223,9 @@ class SupplyOfficeController extends Controller
                     }
                     $approvedCapacityException = false;
 
+                    // DEC15-001 §5: for an outsider inquiry this is availability verification only;
+                    // the PIT Supply Office Admin's Final Approval comes next.
                     $facilityRequest->supply_office_review_status = 'confirmed';
-                    if ($facilityRequest->isOutsiderInquiry()) {
-                        // B: approved subject to requirements; IGP coordinates them next.
-                        // The schedule is held until the deadline, if one is set.
-                        $facilityRequest->outsider_hold_until = ! empty($validated['outsider_hold_until'])
-                            ? \Carbon\Carbon::parse($validated['outsider_hold_until'])->endOfDay()
-                            : null;
-                    }
                     $facilityRequest->supply_office_review_notes = trim((string) ($validated['notes'] ?? '')) ?: null;
                     $facilityRequest->supply_office_reviewed_by_id = $user->getKey();
                     $facilityRequest->supply_office_reviewed_at = now();
@@ -270,22 +263,12 @@ class SupplyOfficeController extends Controller
 
         if ($facilityRequest->isOutsiderInquiry()) {
             $facilityRequest->refresh();
-            $approved = $validated['decision'] === 'available';
             $facilityRequest->addHistory(
-                $approved ? 'outsider_inquiry_approved' : 'outsider_alternative_requested',
-                $approved
-                    ? 'Supply Office approved the inquiry, subject to the institution\'s requirements. IGP will coordinate them with the client.'
-                        . ($facilityRequest->outsider_hold_until ? ' Schedule held until ' . $facilityRequest->outsider_hold_until->format('M j, Y') . '.' : '')
-                    : 'Supply Office requested an alternative facility or schedule: ' . $facilityRequest->supply_office_review_notes,
+                'outsider_availability_verified',
+                'Supply Office verified the facility and schedule availability. The inquiry now waits for Final Approval by the PIT Supply Office Admin.',
                 $user->getKey()
             );
-            if ($approved) {
-                Notification::send(
-                    User::query()->withAnyRole(['igp'])->get(),
-                    new RequestStatusChanged($facilityRequest, 'outsider_inquiry_approved', '', $user->name . ' - Supply Office')
-                );
-                $facilityRequest->requester?->notify(new RequestStatusChanged($facilityRequest, 'outsider_inquiry_approved', '', $user->name . ' - Supply Office'));
-            }
+            $facilityRequest->requester?->notify(new RequestStatusChanged($facilityRequest, 'outsider_availability_verified', '', $user->name . ' - Supply Office'));
         }
 
         if ($validated['decision'] === 'available') {
@@ -1286,13 +1269,11 @@ class SupplyOfficeController extends Controller
                 DB::rollBack();
                 return back()->withErrors(['action' => 'The initial Supply Office availability review must be completed before final approval.']);
             }
-            // B: an outsider reservation is confirmed only after IGP has coordinated the
-            // institution's requirements with the client. Payment itself stays offline.
-            if ($validated['action'] === 'approve'
-                && $fr->isOutsiderInquiry()
-                && $fr->outsider_stage !== 'igp_coordination') {
+            // DEC15-001 §5: outsider Final Approval comes right after availability verification
+            // (subject to requirements); IGP coordination follows it.
+            if ($validated['action'] === 'approve' && ($blocker = $fr->outsiderFinalApprovalBlocker())) {
                 DB::rollBack();
-                return back()->withErrors(['action' => 'IGP must first inform the client of the payment and other institutional requirements (For IGP Coordination) before the Supply Office confirms the reservation.']);
+                return back()->withErrors(['action' => $blocker]);
             }
             if ($validated['action'] === 'approve' && $fr->requester && ! $fr->requester->isVerified()) {
                 // D4: the requester's ID must be reviewed before final approval.
@@ -1356,6 +1337,16 @@ class SupplyOfficeController extends Controller
                 DB::rollBack();
                 return back()->withErrors(['action' => $availabilityMessage]);
             }
+        }
+
+        if ($validated['action'] === 'approve' && $fr->awaitingOutsiderFinalApproval()) {
+            $outsiders = app(\App\Services\OutsiderReservations::class);
+            $outsiders->grantFinalApproval($fr, Auth::user());
+            DB::commit();
+            $outsiders->notifyFinalApproval($fr->fresh(), Auth::user());
+
+            return redirect()->route('supply-office.index')
+                ->with('success', 'Final approval granted, subject to requirements. IGP now coordinates the Request Letter and other requirements with the client.');
         }
 
         $originalStatus = $fr->status;

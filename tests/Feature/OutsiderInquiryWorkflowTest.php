@@ -15,8 +15,10 @@ use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 /**
- * B: OUTSIDER → IGP → VENUE CUSTODIAN → SUPPLY OFFICE → IGP → OUTSIDER, with payment
- * handled outside PITFR and the Supply Office keeping final authority.
+ * B / DEC15-001 §3, §5: Submitted (IGP intake) → Facility Custodian → Supply Office availability
+ * verification → Final Approval by the PIT Supply Office Admin (subject to requirements) →
+ * IGP Coordination (Request Letter, optional schedule hold) → Confirmed by IGP once the
+ * requirements are completed and verified. IGP never approves or rejects.
  */
 class OutsiderInquiryWorkflowTest extends TestCase
 {
@@ -77,12 +79,23 @@ class OutsiderInquiryWorkflowTest extends TestCase
         return FacilityRequest::query()->where('requested_by_id', $this->outsider->id)->latest('id')->firstOrFail();
     }
 
-    private function approveBySupplyOffice(FacilityRequest $inquiry, ?string $holdUntil = null): void
+    /** Custodian endorsement, availability verification and the Admin's Final Approval. */
+    private function finalApprove(FacilityRequest $inquiry): void
     {
         $this->actingAs($this->custodian)->post(route('custodian.update'), ['id' => $inquiry->id, 'action' => 'approve'])->assertSessionHasNoErrors();
-        $this->actingAs($this->supplyOffice)->post(route('supply-office.requests.availability-review'), array_filter([
+        $this->actingAs($this->supplyOffice)->post(route('supply-office.requests.availability-review'), [
             'id' => $inquiry->id,
             'decision' => 'available',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($this->supplyOffice)->post(route('request.supply.final-approval', $inquiry))->assertSessionHasNoErrors();
+    }
+
+    /** Final Approval, then IGP sends the Request Letter instructions with an optional hold. */
+    private function approveAndCoordinate(FacilityRequest $inquiry, ?string $holdUntil = null): void
+    {
+        $this->finalApprove($inquiry);
+        $this->actingAs($this->igp)->post(route('igp.coordinate', $inquiry), array_filter([
+            'igp_coordination_notes' => 'Submit the signed Request Letter to the IGP Office.',
             'outsider_hold_until' => $holdUntil,
         ]))->assertSessionHasNoErrors();
     }
@@ -117,41 +130,84 @@ class OutsiderInquiryWorkflowTest extends TestCase
         $this->assertSame('endorsed', $inquiry->fresh()->outsider_stage);
         Notification::assertSentTo($this->supplyOffice, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_inquiry_endorsed');
 
-        // 4. Supply Office approves, subject to requirements, holding the schedule.
+        // 4. Supply Office staff verify availability only: no approval, no hold.
+        $this->actingAs($this->supplyOffice)->get(route('request.show', $inquiry->id))->assertOk()
+            ->assertDontSee('name="outsider_hold_until"', false);
         $this->actingAs($this->supplyOffice)->post(route('supply-office.requests.availability-review'), [
             'id' => $inquiry->id,
             'decision' => 'available',
+            'outsider_hold_until' => now()->addDays(5)->toDateString(), // ignored: IGP sets holds
+        ])->assertSessionHasNoErrors();
+        $inquiry->refresh();
+        $this->assertSame('availability_verified', $inquiry->outsider_stage);
+        $this->assertSame('pending', $inquiry->status);
+        $this->assertNull($inquiry->outsider_hold_until);
+        Notification::assertSentTo($this->outsider, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_availability_verified');
+        Notification::assertNotSentTo($this->igp, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_inquiry_approved');
+
+        // IGP cannot coordinate before the Final Approval, nor grant it.
+        $this->actingAs($this->igp)->post(route('igp.coordinate', $inquiry), ['igp_coordination_notes' => 'Too early.'])->assertStatus(409);
+        $this->actingAs($this->igp)->post(route('request.supply.final-approval', $inquiry));
+        $this->assertSame('availability_verified', $inquiry->fresh()->outsider_stage);
+        $this->assertNull($inquiry->fresh()->approved_by_id);
+
+        // 5. Final Approval by the PIT Supply Office Admin, subject to requirements (not Confirmed).
+        $this->actingAs($this->supplyOffice)->get(route('request.show', $inquiry->id))->assertOk()
+            ->assertSee('Grant Final Approval (Subject to Requirements)');
+        $this->actingAs($this->supplyOffice)->post(route('request.supply.final-approval', $inquiry))->assertSessionHasNoErrors();
+        $inquiry->refresh();
+        $this->assertSame('approved', $inquiry->outsider_stage);
+        $this->assertSame('pending', $inquiry->status, 'Final Approval must not confirm the reservation.');
+        $this->assertSame($this->supplyOffice->id, (int) $inquiry->approved_by_id);
+        Notification::assertSentTo($this->igp, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_inquiry_approved');
+        Notification::assertSentTo($this->outsider, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_inquiry_approved');
+
+        // 6. IGP sends the Request Letter instructions and holds the schedule.
+        $this->actingAs($this->igp)->get(route('request.show', $inquiry->id))->assertOk()
+            ->assertSee('Request Letter Submission Instructions')
+            ->assertSee('Hold the schedule until (optional requirements deadline)')
+            ->assertSee('While held, internal requests cannot book this facility and time. Leave blank for no hold.');
+        $this->actingAs($this->igp)->post(route('igp.coordinate', $inquiry), [
+            'igp_coordination_notes' => 'Submit the signed Request Letter to the IGP Office by Friday.',
             'outsider_hold_until' => now()->addDays(5)->toDateString(),
         ])->assertSessionHasNoErrors();
         $inquiry->refresh();
-        $this->assertSame('approved', $inquiry->outsider_stage);
-        $this->assertSame('pending', $inquiry->status, 'Approval must not confirm the reservation automatically.');
+        $this->assertSame('igp_coordination', $inquiry->outsider_stage);
         $this->assertTrue($inquiry->hasActiveOutsiderHold());
-        Notification::assertSentTo($this->igp, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_inquiry_approved');
-
-        // 5. Confirmation is blocked until IGP coordinates the requirements.
-        $this->actingAs($this->supplyOffice)->post(route('request.supply.final-approval', $inquiry))->assertSessionHasErrors();
-        $this->assertSame('pending', $inquiry->fresh()->status);
-
-        // 6. IGP sends the requirements, then reports them complete.
-        $this->actingAs($this->igp)->post(route('igp.coordinate', $inquiry), [
-            'igp_coordination_notes' => 'Pay the facility fee at the Cashier by Friday.',
-        ])->assertSessionHasNoErrors();
-        $this->assertSame('igp_coordination', $inquiry->fresh()->outsider_stage);
         Notification::assertSentTo($this->outsider, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_requirements_sent');
-        $this->actingAs($this->igp)->post(route('igp.requirements', $inquiry), ['notes' => 'OR No. 55102 issued by the Cashier.'])->assertSessionHasNoErrors();
-        Notification::assertSentTo($this->supplyOffice, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_requirements_reported');
 
-        // 7. Supply Office confirms.
-        $this->actingAs($this->supplyOffice)->post(route('request.supply.final-approval', $inquiry))->assertSessionHasNoErrors();
+        // IGP may change the hold, but not past the reservation date.
+        $this->actingAs($this->igp)->post(route('igp.hold', $inquiry), ['outsider_hold_until' => now()->addDays(20)->toDateString()])
+            ->assertSessionHasErrors('outsider_hold_until');
+        $this->actingAs($this->igp)->post(route('igp.hold', $inquiry), ['outsider_hold_until' => now()->addDays(6)->toDateString()])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(now()->addDays(6)->toDateString(), $inquiry->fresh()->outsider_hold_until->toDateString());
+
+        // 7. IGP records the requirements as completed and verified: Confirmed.
+        $this->actingAs($this->igp)->post(route('igp.requirements', $inquiry), ['notes' => 'Signed Request Letter received and verified.'])->assertSessionHasNoErrors();
         $inquiry->refresh();
         $this->assertSame('approved', $inquiry->status);
         $this->assertSame('confirmed', $inquiry->outsider_stage);
+        $this->assertNull($inquiry->outsider_hold_until);
+        Notification::assertSentTo($this->outsider, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_reservation_confirmed');
 
         // History records every important step.
-        foreach (['outsider_inquiry_submitted', 'igp_review_started', 'igp_forwarded_to_custodian', 'outsider_inquiry_endorsed', 'outsider_inquiry_approved', 'igp_coordination_started', 'igp_requirements_reported'] as $action) {
+        foreach (['outsider_inquiry_submitted', 'igp_review_started', 'igp_forwarded_to_custodian', 'outsider_inquiry_endorsed', 'outsider_availability_verified', 'final_approved', 'igp_coordination_started', 'outsider_hold_updated', 'outsider_reservation_confirmed'] as $action) {
             $this->assertDatabaseHas('request_histories', ['facility_request_id' => $inquiry->id, 'action' => $action]);
         }
+    }
+
+    public function test_legacy_inquiry_in_coordination_still_ends_with_supply_office_final_approval(): void
+    {
+        $inquiry = $this->submitInquiry();
+        $inquiry->update(['outsider_stage' => 'igp_coordination', 'venue_status' => 'approved', 'supply_office_review_status' => 'confirmed', 'equipment_status' => 'approved']);
+
+        $this->actingAs($this->igp)->post(route('igp.requirements', $inquiry), ['notes' => 'Request Letter received.'])->assertSessionHasNoErrors();
+        $this->assertSame('pending', $inquiry->fresh()->status, 'IGP cannot confirm an inquiry the Admin has not approved.');
+        Notification::assertSentTo($this->supplyOffice, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_requirements_reported');
+
+        $this->actingAs($this->supplyOffice)->post(route('request.supply.final-approval', $inquiry))->assertSessionHasNoErrors();
+        $this->assertSame('approved', $inquiry->fresh()->status);
     }
 
     public function test_confirmed_outsider_reservation_blocks_internal_bookings(): void
@@ -167,7 +223,7 @@ class OutsiderInquiryWorkflowTest extends TestCase
     {
         $inquiry = $this->submitInquiry();
         $this->actingAs($this->igp)->post(route('igp.forward', $inquiry))->assertSessionHasNoErrors();
-        $this->approveBySupplyOffice($inquiry, now()->addDays(3)->toDateString());
+        $this->approveAndCoordinate($inquiry, now()->addDays(3)->toDateString());
 
         $slot = [Carbon::parse($this->date . ' 14:00'), Carbon::parse($this->date . ' 15:00')];
         $this->assertFalse(app(AvailabilityService::class)->checkVenueAvailability('Covered Court', ...$slot)['available'], 'Held schedule must block internal requests.');
@@ -190,8 +246,9 @@ class OutsiderInquiryWorkflowTest extends TestCase
     {
         $inquiry = $this->submitInquiry();
         $this->actingAs($this->igp)->post(route('igp.forward', $inquiry))->assertSessionHasNoErrors();
-        $this->approveBySupplyOffice($inquiry);
+        $this->approveAndCoordinate($inquiry);
 
+        $this->assertSame('pending', $inquiry->fresh()->status);
         $this->assertFalse($inquiry->fresh()->hasActiveOutsiderHold());
         $this->assertTrue(app(AvailabilityService::class)->checkVenueAvailability('Covered Court', Carbon::parse($this->date . ' 14:00'), Carbon::parse($this->date . ' 15:00'))['available']);
     }
@@ -209,6 +266,16 @@ class OutsiderInquiryWorkflowTest extends TestCase
         $this->assertSame('not_endorsed', $inquiry->outsider_stage);
         $this->assertSame('pending', $inquiry->status, 'The custodian cannot reject; the Supply Office decides.');
         Notification::assertSentTo($this->supplyOffice, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_inquiry_not_endorsed');
+    }
+
+    public function test_final_approval_alone_does_not_hold_the_schedule(): void
+    {
+        $inquiry = $this->submitInquiry();
+        $this->actingAs($this->igp)->post(route('igp.forward', $inquiry))->assertSessionHasNoErrors();
+        $this->finalApprove($inquiry);
+
+        $this->assertSame('approved', $inquiry->fresh()->outsider_stage);
+        $this->assertFalse($inquiry->fresh()->hasActiveOutsiderHold());
     }
 
     public function test_igp_cannot_approve_reject_or_see_internal_requests(): void

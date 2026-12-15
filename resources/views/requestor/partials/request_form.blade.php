@@ -158,7 +158,7 @@
                             <div class="space-y-3">
                                 <label for="additional_remarks" class="block text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">Additional remarks <span class="font-normal normal-case tracking-normal text-slate-400">(optional)</span></label>
                                 <textarea id="additional_remarks" name="additional_remarks" rows="3" maxlength="2000" class="w-full rounded-3xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-700 shadow-sm outline-none transition focus:border-emerald-500">{{ old('additional_remarks') }}</textarea>
-                                <p class="text-xs text-slate-500">IGP reviews your inquiry first. If it is approved, IGP tells you the payment requirements.</p>
+                                <p class="text-xs text-slate-500">IGP reviews your inquiry first. Once it receives Final Approval, IGP sends you the Request Letter requirements.</p>
                             </div>
                         @elseif ($isStudent)
                             <div class="space-y-3">

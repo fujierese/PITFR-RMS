@@ -101,25 +101,27 @@ class IgpReservationManagementTest extends TestCase
         $this->assertSame('in_review', $this->section($inquiry));
         $this->assertSame([0, 0, 0], [IgpInquiries::counts()['new'], IgpInquiries::counts()['approved'], IgpInquiries::counts()['ongoing']]);
 
-        // 5-6. Supply Office approval: awaiting initial IGP coordination.
+        // 5. Supply Office availability verification: awaiting Final Approval, not IGP work.
         $inquiry->fresh()->update(['supply_office_review_status' => 'confirmed']);
+        $this->assertSame('availability_verified', $inquiry->fresh()->outsider_stage);
+        $this->assertSame('in_review', $this->section($inquiry));
+        $this->assertSame(0, IgpInquiries::counts()['approved']);
+        $this->actingAs($this->igp)->post(route('igp.coordinate', $inquiry), ['igp_coordination_notes' => 'Too early.'])->assertStatus(409);
+
+        // 6. Final Approval by the PIT Supply Office Admin, subject to requirements.
+        app(\App\Services\OutsiderReservations::class)->grantFinalApproval($inquiry->fresh(), User::factory()->create(['role' => 'admin']));
         $this->assertSame('approved', $inquiry->fresh()->outsider_stage);
         $this->assertSame('approved', $this->section($inquiry));
         $this->assertSame(1, IgpInquiries::counts()['approved']);
 
-        // 7. Coordination with the outsider.
-        $this->actingAs($this->igp)->post(route('igp.coordinate', $inquiry), ['igp_coordination_notes' => 'Pay the venue fee at the Cashier.'])->assertSessionHasNoErrors();
+        // 7. Coordination with the outsider (Request Letter).
+        $this->actingAs($this->igp)->post(route('igp.coordinate', $inquiry), ['igp_coordination_notes' => 'Submit the Request Letter to the IGP Office.'])->assertSessionHasNoErrors();
         $this->assertSame('ongoing', $this->section($inquiry));
         $this->assertSame(1, IgpInquiries::counts()['ongoing']);
 
-        // 8. Requirements reported: stays in Ongoing until the Supply Office confirms, no longer counted.
-        $this->actingAs($this->igp)->post(route('igp.requirements', $inquiry), ['notes' => 'OR #12345 issued.'])->assertSessionHasNoErrors();
-        $this->assertSame('ongoing', $this->section($inquiry));
-        $this->assertSame(0, IgpInquiries::counts()['ongoing']);
-        $this->assertSame('Requirements Reported — Awaiting Supply Office Confirmation', IgpInquiries::statusLabel($inquiry->fresh()));
-
-        // 9. Supply Office confirms: closed because of the actual status.
-        $inquiry->fresh()->update(['status' => 'approved']);
+        // 8. Requirements completed and verified: IGP confirms; closed because of the actual status.
+        $this->actingAs($this->igp)->post(route('igp.requirements', $inquiry), ['notes' => 'Signed Request Letter received.'])->assertSessionHasNoErrors();
+        $this->assertSame('approved', $inquiry->fresh()->status);
         $this->assertSame('closed', $this->section($inquiry));
         $this->assertSame('Confirmed', IgpInquiries::statusLabel($inquiry->fresh()));
         $this->actingAs($this->igp)->get(route('igp.index', ['section' => 'closed']))->assertSee($inquiry->control_number)->assertSee('Confirmed');

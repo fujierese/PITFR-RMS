@@ -2,17 +2,29 @@
 @php
     $viewer = auth()->user();
     $stage = $request->outsider_stage;
-    $stageOrder = ['submitted', 'igp_review', 'custodian_review', 'endorsed', 'approved', 'igp_coordination', 'confirmed'];
-    $stageIndex = array_search($stage === 'not_endorsed' ? 'endorsed' : $stage, $stageOrder, true);
+    // DEC15-001 §5: Submitted (incl. IGP intake) → Facility Verification → Supply Office
+    // Availability Verification → Final Approval → IGP Coordination → Confirmed.
+    // Index of the current step (all earlier steps are done; 6 = everything done).
+    $stageIndex = match ($stage) {
+        'submitted', 'igp_review' => 0,
+        'custodian_review' => 1,
+        'endorsed', 'not_endorsed' => 2,
+        'availability_verified' => 3,
+        // Older inquiries in coordination without a Final Approval still end with it.
+        'approved', 'igp_coordination' => $request->outsiderFinalApprovalGranted() ? 4 : 3,
+        'confirmed' => 6,
+        default => false,
+    };
     $steps = [
         ['Submitted', 0],
-        ['IGP review', 1],
-        ['Custodian review', 2],
-        ['Supply Office review', 3],
-        ['Approved', 4],
-        ['IGP coordination', 5],
-        ['Confirmed', 6],
+        ['Facility Verification', 1],
+        ['Supply Office Availability Verification', 2],
+        ['Final Approval', 3],
+        ['IGP Coordination', 4],
+        ['Confirmed', 5],
     ];
+    $holdMax = $request->start_date?->format('Y-m-d');
+    $holdMin = now()->format('Y-m-d');
     $isClosed = in_array($stage, ['rejected', 'cancelled'], true);
     $isViewerIgp = $viewer?->isIgp();
     $isViewerSupplyOffice = $viewer?->isAdmin();
@@ -32,7 +44,7 @@
     </div>
 
     @unless($isClosed)
-        <ol class="mt-4 grid gap-2 text-xs sm:grid-cols-7" aria-label="Inquiry progress">
+        <ol class="mt-4 grid gap-2 text-xs sm:grid-cols-6" aria-label="Inquiry progress">
             @foreach($steps as [$label, $index])
                 @php $state = $stageIndex === false ? 'todo' : ($index < $stageIndex ? 'done' : ($index === $stageIndex ? 'current' : 'todo')); @endphp
                 <li class="rounded-xl border px-2 py-2 text-center font-medium {{ $state === 'done' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : ($state === 'current' ? 'border-sky-300 bg-sky-50 text-sky-900' : 'border-slate-200 bg-slate-50 text-slate-500') }}" @if($state === 'current') aria-current="step" @endif>
@@ -69,9 +81,9 @@
     @endif
     @if($request->igp_coordination_notes)
         <div class="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950">
-            <p class="font-semibold">Requirements from IGP</p>
+            <p class="font-semibold">Request Letter Submission Instructions</p>
             <p class="mt-1 whitespace-pre-line">{{ $request->igp_coordination_notes }}</p>
-            <p class="mt-2 text-xs text-sky-800">Payment is handled through the institution's official payment procedure, outside PITFR. Authorized personnel issue the official receipt.</p>
+            <p class="mt-2 text-xs text-sky-800">The reservation is confirmed once IGP verifies that the requirements are complete.</p>
         </div>
     @endif
     @if($request->outsider_hold_until && in_array($stage, \App\Models\FacilityRequest::OUTSIDER_HOLD_STAGES, true))
@@ -84,7 +96,7 @@
         </p>
     @endif
     @if($request->igp_requirements_reported_at)
-        <p class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">IGP reported the requirements complete on {{ $request->igp_requirements_reported_at->format('F j, Y g:i A') }}.</p>
+        <p class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">IGP recorded the requirements as completed on {{ $request->igp_requirements_reported_at->format('F j, Y g:i A') }}.</p>
     @endif
 
     {{-- IGP actions: review and coordination only; IGP cannot approve, reject or endorse. --}}
@@ -97,27 +109,51 @@
                 <button type="submit" class="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">Forward to facility custodian</button>
             </form>
         @elseif($stage === 'approved')
-            <form method="POST" action="{{ route('igp.coordinate', $request) }}" class="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-swal-confirm data-swal-title="Send the requirements to the client?" data-swal-icon="question" data-swal-confirm-text="Send requirements">
+            <form method="POST" action="{{ route('igp.coordinate', $request) }}" class="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-swal-confirm data-swal-title="Send the Request Letter instructions to the client?" data-swal-icon="question" data-swal-confirm-text="Send instructions">
                 @csrf
-                <label for="igp_coordination_notes" class="block text-sm font-semibold text-slate-800">Payment and other requirements for the client</label>
-                <p class="text-xs text-slate-500">Describe the fee, where and how to pay through the official procedure, the deadline, and any other documents. The client is notified.</p>
+                <p class="text-sm text-slate-700">Final Approval was granted by the PIT Supply Office Admin, subject to requirements.</p>
+                <label for="igp_coordination_notes" class="block text-sm font-semibold text-slate-800">Request Letter Submission Instructions</label>
+                <p class="text-xs text-slate-500">Explain how and where to submit the Request Letter, the deadline, and any other documents. The client is notified.</p>
                 <textarea id="igp_coordination_notes" name="igp_coordination_notes" rows="4" maxlength="3000" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('igp_coordination_notes') }}</textarea>
                 @error('igp_coordination_notes')<p class="text-xs font-medium text-red-700">{{ $message }}</p>@enderror
-                <button type="submit" class="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">Send requirements to client</button>
+                <label for="outsider_hold_until" class="block text-sm font-semibold text-slate-800">Hold the schedule until (optional requirements deadline)</label>
+                <input type="date" id="outsider_hold_until" name="outsider_hold_until" value="{{ old('outsider_hold_until') }}" min="{{ $holdMin }}" @if($holdMax) max="{{ $holdMax }}" @endif class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <p class="text-xs text-slate-500">While held, internal requests cannot book this facility and time. Leave blank for no hold.</p>
+                @error('outsider_hold_until')<p class="text-xs font-medium text-red-700">{{ $message }}</p>@enderror
+                <button type="submit" class="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">Send Request Letter instructions</button>
             </form>
         @elseif($stage === 'igp_coordination')
-            <form method="POST" action="{{ route('igp.requirements', $request) }}" class="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-swal-confirm data-swal-title="Tell the Supply Office the requirements are complete?" data-swal-icon="question" data-swal-confirm-text="Notify Supply Office">
+            <form method="POST" action="{{ route('igp.hold', $request) }}" class="mt-5 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 @csrf
-                <label for="requirements_notes" class="block text-sm font-semibold text-slate-800">What the client completed</label>
-                <p class="text-xs text-slate-500">For example, the official receipt number issued by the Cashier. The Supply Office verifies this and confirms the reservation.</p>
-                <textarea id="requirements_notes" name="notes" rows="3" maxlength="2000" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('notes') }}</textarea>
-                @error('notes')<p class="text-xs font-medium text-red-700">{{ $message }}</p>@enderror
-                <button type="submit" class="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">Report requirements complete</button>
+                <label for="outsider_hold_update" class="block text-sm font-semibold text-slate-800">Hold the schedule until (optional requirements deadline)</label>
+                <input type="date" id="outsider_hold_update" name="outsider_hold_until" value="{{ old('outsider_hold_until', $request->outsider_hold_until?->format('Y-m-d')) }}" min="{{ $holdMin }}" @if($holdMax) max="{{ $holdMax }}" @endif class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <p class="text-xs text-slate-500">While held, internal requests cannot book this facility and time. Leave blank for no hold.</p>
+                @error('outsider_hold_until')<p class="text-xs font-medium text-red-700">{{ $message }}</p>@enderror
+                <button type="submit" class="rounded-xl border border-sky-300 bg-white px-4 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-50">Update schedule hold</button>
             </form>
+            @if($request->outsiderFinalApprovalGranted())
+                <form method="POST" action="{{ route('igp.requirements', $request) }}" class="mt-4 space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" data-swal-confirm data-swal-title="Confirm the reservation?" data-swal-text="The requirements are recorded as completed and verified, and the reservation becomes Confirmed." data-swal-icon="question" data-swal-confirm-text="Confirm reservation">
+                    @csrf
+                    <label for="requirements_notes" class="block text-sm font-semibold text-slate-800">Requirements Completion</label>
+                    <p class="text-xs text-slate-500">Describe the Request Letter and other requirements you received and verified.</p>
+                    <textarea id="requirements_notes" name="notes" rows="3" maxlength="2000" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">{{ old('notes') }}</textarea>
+                    @error('notes')<p class="text-xs font-medium text-red-700">{{ $message }}</p>@enderror
+                    <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Requirements completed and verified — Confirm</button>
+                </form>
+            @elseif(! $request->igp_requirements_reported_at)
+                <form method="POST" action="{{ route('igp.requirements', $request) }}" class="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-swal-confirm data-swal-title="Tell the Supply Office the requirements are complete?" data-swal-icon="question" data-swal-confirm-text="Notify Supply Office">
+                    @csrf
+                    <label for="requirements_notes" class="block text-sm font-semibold text-slate-800">Requirements Completion</label>
+                    <p class="text-xs text-slate-500">Describe the Request Letter and other requirements received. The Supply Office gives the Final Approval for this inquiry.</p>
+                    <textarea id="requirements_notes" name="notes" rows="3" maxlength="2000" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('notes') }}</textarea>
+                    @error('notes')<p class="text-xs font-medium text-red-700">{{ $message }}</p>@enderror
+                    <button type="submit" class="rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800">Report requirements complete</button>
+                </form>
+            @endif
         @endif
     @endif
 
-    {{-- Supply Office: cancel an approval whose requirements were not met, releasing the schedule. --}}
+    {{-- Supply Office: cancel a Final Approval whose requirements were not met, releasing the schedule. --}}
     @if($isViewerSupplyOffice && $request->status === 'pending' && in_array($stage, \App\Models\FacilityRequest::OUTSIDER_HOLD_STAGES, true))
         <form method="POST" action="{{ route('supply-office.outsider.cancel-approval', $request) }}" class="mt-5 space-y-3 rounded-2xl border border-red-200 bg-red-50 p-4" data-swal-confirm data-swal-title="Cancel this approval?" data-swal-text="The schedule is released and the client and IGP are notified." data-swal-confirm-text="Cancel approval" data-swal-confirm-color="#b91c1c">
             @csrf

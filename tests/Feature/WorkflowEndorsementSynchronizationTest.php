@@ -255,12 +255,14 @@ class WorkflowEndorsementSynchronizationTest extends TestCase
         $outsider = User::factory()->create(['role' => 'requestor', 'requestor_type' => 'outsider']);
         $inquiry = $this->reservation(['requested_by_id' => $outsider->id, 'outsider_stage' => 'custodian_review', 'venue_status' => 'pending']);
         $html = $this->actingAs($outsider)->get(route('request.show', $inquiry))->assertOk()->getContent();
-        $order = array_map(fn ($key) => strpos($html, 'data-step="' . $key . '"'), ['submitted', 'igp_review', 'venue', 'supply_office', 'equipment', 'igp_coordination', 'approval']);
+        // DEC15-001 §5: Submitted → Facility → Supply Office Availability → (Equipment) → Final Approval → IGP Coordination → Confirmed.
+        $order = array_map(fn ($key) => strpos($html, 'data-step="' . $key . '"'), ['submitted', 'venue', 'supply_office', 'equipment', 'approval', 'igp_coordination', 'confirmed']);
         $this->assertNotContains(false, $order);
         $sorted = $order;
         sort($sorted);
-        $this->assertSame($sorted, $order, 'Submitted → IGP Verification → Facility → Supply Office → Equipment → IGP Coordination → Final Approval');
-        $this->assertStringContainsString('data-step="igp_review" data-step-status="approved"', $html);
+        $this->assertSame($sorted, $order, 'Submitted → Facility → Supply Office → Equipment → Final Approval → IGP Coordination → Confirmed');
+        $this->assertStringNotContainsString('data-step="igp_review"', $html);
+        $this->assertStringContainsString('data-step="submitted" data-step-status="approved"', $html);
         $this->assertStringContainsString('data-step="igp_coordination" data-step-status="pending"', $html);
     }
 

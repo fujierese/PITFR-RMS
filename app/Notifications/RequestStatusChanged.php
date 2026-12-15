@@ -121,9 +121,10 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
             'outsider_inquiry_endorsed' => 'Inquiry Endorsed by Facility Custodian',
             'outsider_inquiry_not_endorsed' => 'Inquiry Not Endorsed by Facility Custodian',
             'outsider_inquiry_custodian_reviewed' => 'Inquiry Reviewed by Facility Custodian',
-            'outsider_inquiry_approved' => 'Inquiry Approved, Subject to Requirements',
-            'outsider_requirements_sent' => 'Reservation Requirements',
-            'outsider_requirements_reported' => 'Requirements Reported Complete',
+            'outsider_availability_verified' => 'Availability Verified — Awaiting Final Approval',
+            'outsider_inquiry_approved' => 'Final Approval Granted, Subject to Requirements',
+            'outsider_requirements_sent' => 'Request Letter Requirements',
+            'outsider_requirements_reported' => 'Requirements Completion Reported',
             'outsider_reservation_confirmed' => 'Outsider Reservation Confirmed',
         ];
 
@@ -190,13 +191,16 @@ class RequestStatusChanged extends Notification implements ShouldQueueAfterCommi
             'outsider_inquiry_not_endorsed' => "The facility custodian{$by} did not endorse outsider inquiry {$no}"
                 . ($this->notes !== '' ? ": {$this->notes}" : '.') . ' The Supply Office will decide.',
             'outsider_inquiry_custodian_reviewed' => "The facility custodian has reviewed your inquiry {$no}. The Supply Office will now make the decision.",
+            'outsider_availability_verified' => "The Supply Office verified that the facility and schedule for your inquiry {$no} are available. The PIT Supply Office Admin makes the final decision next.",
             'outsider_inquiry_approved' => $client
-                ? "The Supply Office approved your inquiry {$no}, subject to the institution's requirements. IGP will contact you about payment and other requirements. Your reservation is confirmed only after these are completed."
-                : "The Supply Office approved outsider inquiry {$no}. Inform the client of the payment and other requirements.",
-            'outsider_requirements_sent' => "Requirements for your reservation {$no}: {$this->notes} Payment is made through the institution's official payment procedure, not through PITFR.",
+                ? "Your inquiry {$no} received final approval, subject to requirements. IGP will contact you about the Request Letter and any other requirements. Your reservation is confirmed only after these are completed and verified."
+                : "Outsider inquiry {$no} received final approval, subject to requirements. Send the client the Request Letter submission instructions and other requirements.",
+            'outsider_requirements_sent' => "Request Letter requirements for your reservation {$no}: {$this->notes} Your reservation is confirmed once IGP verifies that they are complete.",
             'outsider_requirements_reported' => "IGP reports that the client completed the requirements for {$no}"
                 . ($this->notes !== '' ? ": {$this->notes}" : '.') . ' The reservation can now be confirmed.',
-            'outsider_reservation_confirmed' => "The Supply Office confirmed outsider reservation {$no}.",
+            'outsider_reservation_confirmed' => $client
+                ? "Your reservation {$no} is confirmed. The Request Letter and other requirements were completed and verified."
+                : "Outsider reservation {$no} is confirmed; IGP verified the requirements.",
             default => null,
         };
     }

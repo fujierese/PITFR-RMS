@@ -95,10 +95,12 @@ Route::get('/logout', [AuthController::class, 'logoutPage'])->name('logout.page'
 
 Route::middleware(['auth', 'role:igp'])->prefix('igp')->group(function (): void {
     Route::get('/dashboard', [IgpController::class, 'index'])->name('igp.index');
-    // B: IGP reviews and coordinates outsider inquiries; payment stays offline.
+    // B / DEC15-001: IGP reviews outsider inquiries and coordinates the Request Letter requirements.
     Route::post('/inquiries/{facilityRequest}/forward', [IgpController::class, 'forward'])->name('igp.forward');
     Route::post('/inquiries/{facilityRequest}/coordinate', [IgpController::class, 'startCoordination'])->name('igp.coordinate');
     Route::post('/inquiries/{facilityRequest}/requirements', [IgpController::class, 'reportRequirements'])->name('igp.requirements');
+    // DEC15-001 §3: IGP manages the optional schedule hold during coordination.
+    Route::post('/inquiries/{facilityRequest}/hold', [IgpController::class, 'updateHold'])->name('igp.hold');
     Route::get('/settings', [IgpController::class, 'settings'])->name('igp.settings');
     Route::post('/settings/profile', [IgpController::class, 'updateProfile'])->name('igp.settings.profile');
     Route::post('/settings/password', [IgpController::class, 'updatePassword'])->name('igp.settings.password');

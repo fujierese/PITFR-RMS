@@ -9,7 +9,7 @@
     $actionLabel = ['new' => 'Review and forward', 'approved' => 'Inform outsider', 'ongoing' => 'Coordinate'];
 @endphp
 <div class="mx-auto max-w-7xl space-y-6">
-    <x-page-header eyebrow="IGP · Reservation Management" title="Reservation Requests" description="Review reservation inquiries submitted for external clients and coordinate with the Supply Office regarding facility availability. The Supply Office makes every reservation decision; payment is arranged outside PITFR." />
+    <x-page-header eyebrow="IGP · Reservation Management" title="Reservation Requests" description="Review reservation inquiries submitted for external clients and coordinate the Request Letter requirements. The Supply Office verifies availability and the PIT Supply Office Admin grants Final Approval; IGP confirms the reservation once the requirements are completed." />
 
     <x-search-filter-bar :action="route('igp.index')" :search="$search ?? ''" :hidden="$section !== '' ? ['section' => $section] : []" placeholder="Search control number, activity, client, organization, facility or date" />
     @if(($search ?? '') !== '')

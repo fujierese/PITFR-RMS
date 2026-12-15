@@ -57,29 +57,67 @@ class FinalApprovalTest extends TestCase
         ]);
     }
 
-    public function test_outsider_request_cannot_be_confirmed_before_igp_coordination(): void
+    public function test_outsider_final_approval_is_subject_to_requirements_and_does_not_confirm(): void
     {
+        // DEC15-001 §5: Final Approval follows availability verification; it is not a confirmation.
         $outsider = User::factory()->create(['role' => 'requestor', 'requestor_type' => 'outsider']);
         $request = $this->createRequest([
             'requested_by_id' => $outsider->id,
             'supply_office_review_status' => 'confirmed',
-            'outsider_stage' => 'approved',
+            'outsider_stage' => 'availability_verified',
         ]);
         $approver = $this->finalApprover();
 
         $this->actingAs($approver)
             ->get(route('request.show', $request->id))
             ->assertOk()
-            ->assertSee('until IGP informs the client of the payment and other requirements');
+            ->assertSee('Grant Final Approval (Subject to Requirements)');
 
+        $this->actingAs($approver)
+            ->post(route('request.supply.final-approval', $request))
+            ->assertSessionHasNoErrors();
+        $request->refresh();
+        $this->assertSame('pending', $request->status, 'Final Approval must not confirm an outsider reservation.');
+        $this->assertSame('approved', $request->outsider_stage);
+        $this->assertSame($approver->id, (int) $request->approved_by_id);
+        $this->assertTrue($request->outsiderFinalApprovalGranted());
+        Notification::assertSentTo($outsider, RequestStatusChanged::class, fn ($n) => $n->status === 'outsider_inquiry_approved');
+
+        // A second Final Approval is refused; IGP confirms after the requirements.
         $this->actingAs($approver)
             ->post(route('request.supply.final-approval', $request))
             ->assertSessionHasErrors();
         $this->assertSame('pending', $request->refresh()->status);
-        Notification::assertNothingSent();
+    }
 
-        $request->update(['outsider_stage' => 'igp_coordination']);
-        $this->actingAs($approver)
+    public function test_outsider_request_is_not_final_approved_before_availability_verification(): void
+    {
+        $outsider = User::factory()->create(['role' => 'requestor', 'requestor_type' => 'outsider']);
+        $request = $this->createRequest([
+            'requested_by_id' => $outsider->id,
+            'supply_office_review_status' => 'confirmed',
+            'outsider_stage' => 'igp_review',
+        ]);
+
+        $this->actingAs($this->finalApprover())
+            ->post(route('request.supply.final-approval', $request))
+            ->assertSessionHasErrors();
+        $this->assertSame('pending', $request->refresh()->status);
+        $this->assertSame('igp_review', $request->outsider_stage);
+        Notification::assertNothingSent();
+    }
+
+    public function test_legacy_outsider_inquiry_in_igp_coordination_is_still_confirmed_by_final_approval(): void
+    {
+        // Approved under the earlier order (no Final Approval yet): the Supply Office still confirms it.
+        $outsider = User::factory()->create(['role' => 'requestor', 'requestor_type' => 'outsider']);
+        $request = $this->createRequest([
+            'requested_by_id' => $outsider->id,
+            'supply_office_review_status' => 'confirmed',
+            'outsider_stage' => 'igp_coordination',
+        ]);
+
+        $this->actingAs($this->finalApprover())
             ->post(route('request.supply.final-approval', $request))
             ->assertSessionHasNoErrors();
         $this->assertSame('approved', $request->refresh()->status);

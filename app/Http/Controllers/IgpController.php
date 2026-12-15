@@ -22,7 +22,7 @@ class IgpController extends Controller
     /**
      * B.2: IGP dashboard. IGP reviews outsider inquiries, forwards them to the venue
      * custodian and coordinates requirements after Supply Office approval. IGP cannot
-     * approve, reject, endorse or finalize a reservation, or collect payments.
+     * approve, reject, endorse or give Final Approval to a reservation.
      */
     public function index(Request $request)
     {
@@ -86,26 +86,51 @@ class IgpController extends Controller
     }
 
     /** B.5: after Supply Office approval, IGP tells the client the requirements. */
+    /** DEC15-001 §3: optional requirements deadline; until then internal requests cannot book the slot. */
+    private function holdRules(FacilityRequest $facilityRequest): array
+    {
+        $rules = ['nullable', 'date', 'after_or_equal:today'];
+        if ($facilityRequest->start_date) {
+            $rules[] = 'before_or_equal:' . $facilityRequest->start_date->toDateString();
+        }
+
+        return $rules;
+    }
+
+    private const HOLD_MESSAGES = [
+        'outsider_hold_until.date' => 'Enter a valid date for the requirements deadline.',
+        'outsider_hold_until.after_or_equal' => 'The requirements deadline cannot be in the past.',
+        'outsider_hold_until.before_or_equal' => 'The requirements deadline must be on or before the reservation date.',
+    ];
+
+    /**
+     * DEC15-001 §3: after the PIT Supply Office Admin's Final Approval (subject to requirements),
+     * IGP sends the Request Letter submission instructions and may hold the schedule.
+     */
     public function startCoordination(Request $request, FacilityRequest $facilityRequest)
     {
         $validated = $request->validate([
             'igp_coordination_notes' => ['required', 'string', 'max:3000'],
+            'outsider_hold_until' => $this->holdRules($facilityRequest),
         ], [
-            'igp_coordination_notes.required' => 'Write the payment and other requirements the client must complete.',
-        ]);
+            'igp_coordination_notes.required' => 'Write the Request Letter submission instructions and any other requirements for the client.',
+        ] + self::HOLD_MESSAGES);
         $igp = $request->user();
 
         $facilityRequest = DB::transaction(function () use ($facilityRequest, $validated, $igp): FacilityRequest {
             $locked = FacilityRequest::query()->lockForUpdate()->findOrFail($facilityRequest->id);
             abort_unless($locked->outsider_stage === 'approved' && $locked->status === 'pending', 409, 'This inquiry is not waiting for IGP coordination.');
+            $hold = ! empty($validated['outsider_hold_until']) ? \Carbon\Carbon::parse($validated['outsider_hold_until'])->endOfDay() : null;
             $locked->forceFill([
                 'outsider_stage' => 'igp_coordination',
                 'igp_coordination_notes' => trim($validated['igp_coordination_notes']),
                 'igp_coordination_started_at' => now(),
+                'outsider_hold_until' => $hold,
             ])->save();
             $locked->addHistory(
                 'igp_coordination_started',
-                'IGP (' . $igp->name . ') informed the client of the requirements: ' . trim($validated['igp_coordination_notes']),
+                'IGP (' . $igp->name . ') sent the Request Letter requirements to the client: ' . trim($validated['igp_coordination_notes'])
+                    . ($hold ? ' Schedule held until ' . $hold->format('M j, Y') . '.' : ' No schedule hold.'),
                 $igp->getKey()
             );
 
@@ -114,18 +139,54 @@ class IgpController extends Controller
 
         $facilityRequest->requester?->notify(new RequestStatusChanged($facilityRequest, 'outsider_requirements_sent', $facilityRequest->igp_coordination_notes, $igp->name . ' - IGP'));
 
-        return back()->with('success', 'Requirements sent to the client. The inquiry is now For IGP Coordination.');
+        return back()->with('success', 'Request Letter requirements sent to the client.'
+            . ($facilityRequest->outsider_hold_until ? ' The schedule is held until ' . $facilityRequest->outsider_hold_until->format('M j, Y') . '.' : ''));
     }
 
-    /** B.5: IGP reports that the client says the requirements are complete. */
+    /** DEC15-001 §3: IGP sets, changes or removes the schedule hold during coordination. */
+    public function updateHold(Request $request, FacilityRequest $facilityRequest)
+    {
+        $validated = $request->validate(['outsider_hold_until' => $this->holdRules($facilityRequest)], self::HOLD_MESSAGES);
+        $igp = $request->user();
+
+        $facilityRequest = DB::transaction(function () use ($facilityRequest, $validated, $igp): FacilityRequest {
+            $locked = FacilityRequest::query()->lockForUpdate()->findOrFail($facilityRequest->id);
+            abort_unless($locked->outsider_stage === 'igp_coordination' && $locked->status === 'pending', 409, 'The schedule hold can only be changed during IGP coordination.');
+            $hold = ! empty($validated['outsider_hold_until']) ? \Carbon\Carbon::parse($validated['outsider_hold_until'])->endOfDay() : null;
+            $locked->forceFill(['outsider_hold_until' => $hold])->save();
+            $locked->addHistory(
+                'outsider_hold_updated',
+                'IGP (' . $igp->name . ') ' . ($hold ? 'set the schedule hold until ' . $hold->format('M j, Y') . '.' : 'removed the schedule hold.'),
+                $igp->getKey()
+            );
+
+            return $locked;
+        });
+
+        return back()->with('success', $facilityRequest->outsider_hold_until
+            ? 'The schedule is held until ' . $facilityRequest->outsider_hold_until->format('M j, Y') . '.'
+            : 'The schedule hold was removed.');
+    }
+
+    /**
+     * DEC15-001 §3 / §5: IGP records the Request Letter and other requirements as completed
+     * and verified; a reservation the Admin already approved becomes Confirmed. (Inquiries
+     * approved under the earlier order still go to the Supply Office for confirmation.)
+     */
     public function reportRequirements(Request $request, FacilityRequest $facilityRequest)
     {
         $validated = $request->validate([
             'notes' => ['required', 'string', 'max:2000'],
         ], [
-            'notes.required' => 'Describe what the client completed (for example, the official receipt number issued by the Cashier).',
+            'notes.required' => 'Describe the Request Letter and any other requirements you received and verified.',
         ]);
         $igp = $request->user();
+
+        if ($facilityRequest->outsiderFinalApprovalGranted()) {
+            app(\App\Services\OutsiderReservations::class)->confirmAfterRequirements($facilityRequest, $igp, trim($validated['notes']));
+
+            return back()->with('success', 'Requirements verified. The reservation is now Confirmed and the client has been notified.');
+        }
 
         DB::transaction(function () use ($facilityRequest, $validated, $igp): void {
             $locked = FacilityRequest::query()->lockForUpdate()->findOrFail($facilityRequest->id);
@@ -133,7 +194,7 @@ class IgpController extends Controller
             $locked->forceFill(['igp_requirements_reported_at' => now()])->save();
             $locked->addHistory(
                 'igp_requirements_reported',
-                'IGP (' . $igp->name . ') reported the client\'s requirements as completed: ' . trim($validated['notes']) . ' The Supply Office verifies and confirms the reservation.',
+                'IGP (' . $igp->name . ') reported the client\'s requirements as completed: ' . trim($validated['notes']) . ' The Supply Office confirms the reservation.',
                 $igp->getKey()
             );
         });
