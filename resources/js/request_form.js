@@ -489,6 +489,14 @@ const initializeRequestForm = function () {
     };
 
     const updateFormSummary = function () {
+        // DEC15-003: the per-facility form (venue[] with a schedule per facility) has its own
+        // summary in request_form.blade.php; this older single-facility version would
+        // overwrite it with "Not selected".
+        if (venueScheduleGroups.length) {
+            form.pitfrUpdateSummary?.();
+            updateChecklistState();
+            return;
+        }
         const startDate = startDateInput?.value || '';
         const endDate = endDateInput?.value || '';
         const startTime = startTimeInput?.value || '';
@@ -1075,6 +1083,10 @@ const initializeRequestForm = function () {
     };
 
     const updateSelectedItemsSummary = function () {
+        if (venueScheduleGroups.length) {
+            updateFormSummary(); // DEC15-003: see updateFormSummary
+            return;
+        }
         const selectedVenue = form.querySelector('input[name="venue"]:checked');
         const venueText = selectedVenue ? selectedVenue.value : (venueSelect?.value || 'No facility selected yet.');
         document.getElementById('summary-venue').textContent = 'Facility: ' + venueText;

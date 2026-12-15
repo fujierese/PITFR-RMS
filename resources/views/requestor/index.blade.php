@@ -321,7 +321,7 @@
                                         <td class="px-5 py-4 align-top">
                                             <div class="flex flex-wrap justify-end gap-2">
                                                 @if ($canEdit)
-                                                    <button type="button" data-edit-url="{{ route('requestor.edit', $requestItem->id) }}" class="inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">Edit</button>
+                                                    <a href="{{ route('requestor.edit', $requestItem->id) }}" data-edit-link class="inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100">Edit</a>
                                                 @endif
                                                 @if ($canCancel)
                                                     <form method="POST" action="{{ route('request.cancel', $requestItem->id) }}" class="inline-block" data-swal-confirm data-swal-title="{{ $statusKey === 'approved' ? 'Request cancellation?' : 'Cancel this request?' }}" data-swal-text="{{ $statusKey === 'approved' ? 'The Supply Office must confirm. Your approved reservation remains active until then.' : 'This will cancel the pending request.' }}" data-swal-confirm-text="{{ $statusKey === 'approved' ? 'Request cancellation' : 'Yes, cancel it' }}" data-swal-confirm-color="#dc2626">
@@ -406,7 +406,7 @@
                             </div>
                             <div class="mt-4 flex flex-wrap gap-2">
                                 @if ($canEdit)
-                                    <button type="button" data-edit-url="{{ route('requestor.edit', $requestItem->id) }}" class="inline-flex flex-1 items-center justify-center rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Edit</button>
+                                    <a href="{{ route('requestor.edit', $requestItem->id) }}" data-edit-link class="inline-flex flex-1 items-center justify-center rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700">Edit</a>
                                 @endif
                                 @if ($canCancel)
                                     <form method="POST" action="{{ route('request.cancel', $requestItem->id) }}" class="flex-1" data-swal-confirm data-swal-title="{{ $statusKey === 'approved' ? 'Request cancellation?' : 'Cancel this request?' }}" data-swal-text="{{ $statusKey === 'approved' ? 'The Supply Office must confirm. Your approved reservation remains active until then.' : 'This will cancel the pending request.' }}" data-swal-confirm-text="{{ $statusKey === 'approved' ? 'Request cancellation' : 'Yes, cancel it' }}" data-swal-confirm-color="#dc2626">
@@ -520,84 +520,11 @@
 </div>
 
 <script>
-    document.querySelectorAll('[data-edit-url]').forEach((editButton) => {
-        editButton.addEventListener('click', async (event) => {
-            event.stopPropagation();
-            const listItem = editButton.closest('tr, [data-request-url]');
-            if (!listItem || listItem.dataset.editing === '1') return;
-
-            listItem.dataset.editing = '1';
-            editButton.disabled = true;
-            editButton.textContent = 'Loading...';
-
-            const response = await fetch(editButton.dataset.editUrl, {
-                headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'text/html' }
-            });
-            if (!response.ok) throw new Error(`Unable to load the edit form (${response.status}).`);
-
-            const documentFragment = new DOMParser().parseFromString(await response.text(), 'text/html');
-            const sourceForm = documentFragment.querySelector('#request-form');
-            if (!sourceForm) throw new Error('The edit form could not be loaded.');
-
-            sourceForm.classList.remove('p-3', 'sm:p-6');
-            sourceForm.classList.add('w-full', 'max-w-none', 'p-4', 'sm:p-6', 'lg:p-8');
-            sourceForm.style.width = '100%';
-            sourceForm.style.maxWidth = 'none';
-
-            const editor = listItem.tagName === 'TR' ? document.createElement('tr') : document.createElement('div');
-            editor.className = 'request-inline-editor w-full';
-            if (listItem.tagName === 'TR') {
-                const cell = document.createElement('td');
-                cell.colSpan = listItem.children.length;
-                cell.className = 'w-full bg-slate-50 p-2 sm:p-4';
-                cell.append(sourceForm);
-                editor.append(cell);
-            } else {
-                editor.className += ' mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-2 sm:p-4';
-                editor.append(sourceForm);
-            }
-            listItem.after(editor);
-            editButton.textContent = 'Editing';
-
-            const inlineForm = editor.querySelector('#request-form');
-            window.initializeRequestForm?.();
-            editor.querySelector('[data-inline-cancel]')?.addEventListener('click', (cancelEvent) => {
-                cancelEvent.preventDefault();
-                editor.remove();
-                delete listItem.dataset.editing;
-                editButton.disabled = false;
-                editButton.textContent = 'Edit';
-            });
-            inlineForm?.addEventListener('submit', async (submitEvent) => {
-                submitEvent.preventDefault();
-                const submitButton = inlineForm.querySelector('button[type="submit"]');
-                if (submitButton) {
-                    submitButton.disabled = true;
-                    submitButton.textContent = 'Saving...';
-                }
-
-                const saveResponse = await fetch(inlineForm.action, {
-                    method: 'POST',
-                    body: new FormData(inlineForm),
-                    headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' }
-                });
-                if (saveResponse.ok) {
-                    window.location.reload();
-                    return;
-                }
-
-                const errorData = await saveResponse.json().catch(() => null);
-                const errorBox = document.createElement('div');
-                errorBox.className = 'mb-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800';
-                errorBox.textContent = errorData?.message || 'Please correct the highlighted fields and try again.';
-                inlineForm.prepend(errorBox);
-                if (submitButton) {
-                    submitButton.disabled = false;
-                    submitButton.textContent = 'Save Changes';
-                }
-            });
-        });
-    });
+    // DEC15-003: "Edit" opens the full Edit Request page. It used to copy only the <form>
+    // from that page into this list, next to the Create Request form: the IDs clashed
+    // (#request-form, the summary fields), the facility calendar dialog and the form's
+    // scripts were left behind, so "Choose date on calendar" did nothing and the Selected
+    // Items Summary stayed "Not selected".
 
     document.querySelectorAll('[data-request-url]').forEach((requestTarget) => {
         requestTarget.addEventListener('click', (event) => {

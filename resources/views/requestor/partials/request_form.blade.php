@@ -10,6 +10,15 @@
     $venueDefaultEquipmentMap = $venueDefaultEquipmentMap ?? [];
     $venueEquipmentVisibilityMap = $venueEquipmentVisibilityMap ?? [];
     $selectedVenues = (array) old('venue', []);
+    // DEC15-003 §7: the saved schedule's conflict, shown when an edit opens.
+    $editScheduleConflict = null;
+    if ($editingRequest && in_array($editingRequest->status, ['pending', 'needs_reschedule'], true)) {
+        try {
+            $editScheduleConflict = app(\App\Services\AvailabilityService::class)->checkFacilityRequest($editingRequest, $editingRequest->id);
+        } catch (\Throwable $exception) {
+            report($exception);
+        }
+    }
     $oldVenueEquipment = (array) old('venue_equipment', []);
     $oldVenueEquipmentQuantities = (array) old('venue_equipment_quantities', []);
     $requestClassification = 'Standard Request';
@@ -65,7 +74,7 @@
     }
 </style>
 
-<form method="POST" action="{{ $editingRequest ? route('requestor.update', $editingRequest) : route('requestor.store') }}" id="request-form" enctype="multipart/form-data" data-page-loader data-swal-confirm data-swal-title="{{ $editingRequest ? 'Save these changes?' : 'Submit this request?' }}" data-swal-text="{{ $editingRequest ? 'The request goes back to review with the new details.' : 'Please confirm that the request details are complete and correct.' }}" data-swal-icon="question" data-swal-confirm-text="{{ $editingRequest ? 'Yes, save changes' : 'Yes, submit request' }}" data-swal-confirm-color="#059669" data-equipment-availability-url="{{ route('equipment.availability') }}" data-venue-availability-url="{{ route('requestor.venue.availability') }}" data-draft-owner-id="{{ $editingRequest ? '' : ($currentUser?->id ?? '') }}" data-is-student="{{ ($currentUser->requestor_type ?? null) === 'student' ? '1' : '0' }}" data-requestor-type="{{ $currentUser->requestor_type ?? '' }}" data-can-request-urgent="{{ $isExternal ? '0' : '1' }}" data-urgent-timezone="{{ config('app.timezone') }}" data-venue-capacities="{{ json_encode($venueCapacityMap ?? []) }}" data-venue-default-equipment="{{ json_encode($venueDefaultEquipmentMap ?? []) }}">
+<form method="POST" action="{{ $editingRequest ? route('requestor.update', $editingRequest) : route('requestor.store') }}" id="request-form" enctype="multipart/form-data" data-page-loader data-swal-confirm data-swal-title="{{ $editingRequest ? 'Save these changes?' : 'Submit this request?' }}" data-swal-text="{{ $editingRequest ? 'The request goes back to review with the new details.' : 'Please confirm that the request details are complete and correct.' }}" data-swal-icon="question" data-swal-confirm-text="{{ $editingRequest ? 'Yes, save changes' : 'Yes, submit request' }}" data-swal-confirm-color="#059669" data-equipment-availability-url="{{ route('equipment.availability') }}" data-venue-availability-url="{{ route('requestor.venue.availability') }}" data-exclude-request-id="{{ $editingRequest?->id }}" data-draft-owner-id="{{ $editingRequest ? '' : ($currentUser?->id ?? '') }}" data-is-student="{{ ($currentUser->requestor_type ?? null) === 'student' ? '1' : '0' }}" data-requestor-type="{{ $currentUser->requestor_type ?? '' }}" data-can-request-urgent="{{ $isExternal ? '0' : '1' }}" data-urgent-timezone="{{ config('app.timezone') }}" data-venue-capacities="{{ json_encode($venueCapacityMap ?? []) }}" data-venue-default-equipment="{{ json_encode($venueDefaultEquipmentMap ?? []) }}">
     @csrf
     @if($editingRequest)
         {{-- QA-7: editing an existing request; REQ-13 refuses saving over newer changes. --}}
@@ -318,6 +327,26 @@
                             <p class="text-xs text-slate-500">Choose one or more</p>
                         </div>
                     </div>
+                    @if ($editingRequest)
+                        {{-- DEC15-003 §7: shown while the availability check reports a conflict; it is
+                             cleared only by a check that finds none, not by changing a field. --}}
+                        <div data-edit-conflict-banner role="alert" class="{{ $editScheduleConflict ? '' : 'hidden' }} mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                            <p class="font-semibold text-red-900">Schedule Conflict Detected</p>
+                            <p class="mt-1">The currently selected schedule conflicts with an existing reservation. Choose another date, time or facility, then save.</p>
+                            <ul data-edit-conflict-list class="mt-2 list-disc space-y-1 pl-5">
+                                @if ($editScheduleConflict)
+                                    <li>{{ $editScheduleConflict }}</li>
+                                @endif
+                            </ul>
+                            <div data-edit-conflict-actions class="mt-3 flex flex-wrap gap-2">
+                                @if ($editScheduleConflict)
+                                    @foreach ($selectedVenues as $conflictVenue)
+                                        <button type="button" data-edit-conflict-calendar="{{ $conflictVenue }}" class="inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-100">Choose date on calendar — {{ $conflictVenue }}</button>
+                                    @endforeach
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                     <div class="mt-4 space-y-3">
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                             @php $capacityRulesEnabled = \App\Models\FacilityRequest::capacityRulesEnabled(); @endphp
@@ -1610,6 +1639,9 @@
             updateChecklistState();
         }
 
+        // DEC15-003: request_form.js defers to this per-facility summary.
+        form.pitfrUpdateSummary = updateSummary;
+
         const venueInputs = form.querySelectorAll('input[name="venue[]"]');
         const venueAvailabilityContainer = document.getElementById('venue-conflict-alert-wrap');
         let venueAvailabilityState = null;
@@ -1674,6 +1706,42 @@
             }
         };
 
+        // DEC15-003 §7: the edit form's conflict indicator follows the availability results only.
+        const editConflictBanner = form.querySelector('[data-edit-conflict-banner]');
+        const openVenueCalendarFor = (venueName) => {
+            [...form.querySelectorAll('[data-open-venue-calendar]')]
+                .find((button) => button.dataset.venueName === venueName)
+                ?.click();
+        };
+        editConflictBanner?.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-edit-conflict-calendar]');
+            if (button) openVenueCalendarFor(button.dataset.editConflictCalendar);
+        });
+        const updateEditConflictBanner = (results) => {
+            if (!editConflictBanner) return;
+            const conflicts = results.filter((result) => ['unavailable', 'pending_conflict'].includes(venueStatusOf(result)));
+            const list = editConflictBanner.querySelector('[data-edit-conflict-list]');
+            const actions = editConflictBanner.querySelector('[data-edit-conflict-actions]');
+            list?.replaceChildren(...conflicts.map((result) => {
+                const item = document.createElement('li');
+                const schedule = describeSchedule(result.schedule);
+                const detail = venueStatusOf(result) === 'unavailable'
+                    ? (result.message || 'Already reserved for this time.')
+                    : (result.pending_notice || 'Overlaps another request under review.');
+                item.textContent = `${result.venue}${schedule ? ` (${schedule})` : ''}: ${detail}`;
+                return item;
+            }));
+            actions?.replaceChildren(...conflicts.map((result) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.dataset.editConflictCalendar = result.venue;
+                button.className = 'inline-flex items-center gap-1 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-100';
+                button.textContent = `Choose date on calendar — ${result.venue}`;
+                return button;
+            }));
+            editConflictBanner.classList.toggle('hidden', conflicts.length === 0);
+        };
+
         const checkVenueAvailability = () => {
             window.clearTimeout(venueAvailabilityTimer);
             const selectedGroups = [...venueScheduleGroups].filter((group) => {
@@ -1735,6 +1803,7 @@
                             reservation_duration: schedule.duration,
                         });
                         query.append('venues[]', schedule.venue);
+                        if (form.dataset.excludeRequestId) query.append('exclude_request_id', form.dataset.excludeRequestId);
                         const response = await fetch(`${form.dataset.venueAvailabilityUrl}?${query.toString()}`, {
                             headers: { Accept: 'application/json' },
                             credentials: 'same-origin',
@@ -1756,6 +1825,7 @@
                     });
                     const unavailableCount = results.filter((result) => venueStatusOf(result) === 'unavailable').length;
                     const pendingCount = results.filter((result) => venueStatusOf(result) === 'pending_conflict').length;
+                    updateEditConflictBanner(results);
                     renderVenueAvailability(
                         unavailableCount === 0,
                         unavailableCount > 0

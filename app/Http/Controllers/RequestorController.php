@@ -2597,18 +2597,26 @@ class RequestorController extends Controller
             $validated['end_time'],
         );
 
+        // DEC15-003: when editing, the request's own booking is not a conflict. Only the
+        // requestor's own request can be left out.
+        $excludeRequestId = $request->integer('exclude_request_id') ?: null;
+        if ($excludeRequestId !== null && ! FacilityRequest::query()->whereKey($excludeRequestId)->where('requested_by_id', $availabilityUser?->id)->exists()) {
+            $excludeRequestId = null;
+        }
+
         $results = [];
         foreach (array_values(array_unique($validated['venues'])) as $venueName) {
             $availability = $this->availabilityService->checkVenueAvailability(
                 $venueName,
                 $range['start'],
                 $range['end'],
+                $excludeRequestId,
             );
             // REQ-10: a clash with a request still under review is only a warning here;
             // the Supply Office is blocked from confirming both.
             $pendingNotice = null;
             if ($availability['available']) {
-                $overlaps = $this->availabilityService->pendingOverlaps($venueName, $range['start'], $range['end'], $request->integer('exclude_request_id') ?: null);
+                $overlaps = $this->availabilityService->pendingOverlaps($venueName, $range['start'], $range['end'], $excludeRequestId);
                 if ($overlaps !== []) {
                     // Unified workflow: a tentative overlap, not a conflict; it does not block submission.
                     $pendingNotice = 'Tentative overlap: another request is waiting for review for this time ('
