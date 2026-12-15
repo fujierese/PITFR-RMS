@@ -45,7 +45,9 @@
                 <article class="mt-4 rounded-xl border border-gray-200 p-4" data-verification-review="{{ $account->id }}">
                     <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[130px_1fr_130px_1fr]">
                         <dt class="text-gray-500">Name</dt><dd class="font-semibold text-gray-900">{{ $account->name }}</dd>
-                        <dt class="text-gray-500">Email</dt><dd class="break-all">{{ $account->username }}</dd>
+                        {{-- DEC15-004: the applicant's registered contact details (read-only, from the account). --}}
+                        <dt class="text-gray-500">Email address</dt><dd class="break-all" data-applicant-email>@if ($account->username)<a href="mailto:{{ $account->username }}" class="text-blue-700 hover:underline">{{ $account->username }}</a>@else<span class="text-gray-400">Not provided</span>@endif</dd>
+                        <dt class="text-gray-500">Contact number</dt><dd class="break-all" data-applicant-contact>@if ($account->contact_number)<a href="tel:{{ preg_replace('/[^\d+]/', '', $account->contact_number) }}" class="text-blue-700 hover:underline">{{ $account->contact_number }}</a>@else<span class="text-gray-400">Not provided</span>@endif</dd>
                         <dt class="text-gray-500">Account type</dt><dd class="font-medium">{{ $categoryLabel($claimed) }}</dd>
                         <dt class="text-gray-500">Submitted</dt><dd>{{ $account->verification_submitted_at?->format('M j, Y g:i A') ?? '—' }}</dd>
                         @if ($account->verification_document_period)
@@ -128,7 +130,8 @@
                 <p class="mt-1 text-sm text-gray-600">These accounts stay pending until the requestor uploads the documents again.</p>
                 <ul class="mt-3 divide-y divide-gray-100 text-sm">
                     @foreach ($awaitingRequestor as $account)
-                        <li class="py-2"><span class="font-semibold">{{ $account->name }}</span> · {{ $categoryLabel($account->claimed_requestor_type) }} · requested {{ $account->verified_at?->format('M j, Y g:i A') }}: <span class="text-gray-700">{{ $account->verification_note }}</span></li>
+                        <li class="py-2"><span class="font-semibold">{{ $account->name }}</span> · {{ $categoryLabel($account->claimed_requestor_type) }} · requested {{ $account->verified_at?->format('M j, Y g:i A') }}: <span class="text-gray-700">{{ $account->verification_note }}</span>
+                            <span class="mt-0.5 block text-xs text-gray-500" data-applicant-contact-summary>Email: {{ $account->username ?: 'Not provided' }} · Contact number: {{ $account->contact_number ?: 'Not provided' }}</span></li>
                     @endforeach
                 </ul>
             </section>
