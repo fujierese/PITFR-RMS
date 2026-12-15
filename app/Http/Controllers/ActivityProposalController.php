@@ -26,6 +26,8 @@ class ActivityProposalController extends Controller
         $facilityRequest = FacilityRequest::findOrFail($id);
         $user = Auth::user();
         abort_unless($user && (int) $facilityRequest->requested_by_id === (int) $user->id, 403);
+        // DEC15-001 §4: outsiders have no Draft/Final Copy track.
+        abort_if($facilityRequest->isOutsiderInquiry() || $user->isOutsider(), 403);
 
         if (! in_array($facilityRequest->status, ['pending', 'approved', 'needs_reschedule'], true)) {
             return back()->withErrors(['proposal_file' => 'Proposals can no longer be uploaded for this request.']);
@@ -178,6 +180,7 @@ class ActivityProposalController extends Controller
         return FacilityRequest::query()
             ->whereIn('status', ['pending', 'approved', 'needs_reschedule'])
             ->where(fn ($q) => $q->whereNotNull('proposal_deadline')->orWhereIn('id', ActivityProposalVersion::query()->select('facility_request_id')))
+            ->whereNull('outsider_stage') // DEC15-001 §4: internal requestors only
             ->with('requester')
             ->orderBy('start_date')
             ->get()

@@ -301,6 +301,32 @@ class OutsiderInquiryWorkflowTest extends TestCase
             ->assertSee('Submitted');
     }
 
+    public function test_outsider_document_has_no_draft_or_final_copy_classification(): void
+    {
+        // DEC15-001 §4: the form does not ask, nothing is classified and no deadline is set.
+        $this->actingAs($this->outsider)->get(route('requestor.index', ['tab' => 'create']))->assertOk()
+            ->assertDontSee('name="proposal_submission_type"', false)
+            ->assertDontSee('Is this the final copy?');
+
+        $inquiry = $this->submitInquiry(['proposal_submission_type' => null]);
+        $this->assertNotNull($inquiry->activity_proposal_file);
+        $this->assertNull($inquiry->proposal_deadline);
+        $this->assertSame(0, \App\Models\ActivityProposalVersion::query()->where('facility_request_id', $inquiry->id)->count());
+
+        $this->actingAs($this->outsider)->get(route('request.show', $inquiry->id))->assertOk()
+            ->assertDontSee('Draft / Preliminary Copy')
+            ->assertDontSee('name="submission_type"', false);
+        $this->actingAs($this->supplyOffice)->get(route('request.show', $inquiry->id))->assertOk()
+            ->assertDontSee('Verify Final Copy');
+    }
+
+    public function test_internal_requestor_still_classifies_draft_or_final_copy(): void
+    {
+        $faculty = User::factory()->create(['role' => 'requestor', 'requestor_type' => 'faculty']);
+        $this->actingAs($faculty)->get(route('requestor.index', ['tab' => 'create']))->assertOk()
+            ->assertSee('name="proposal_submission_type"', false);
+    }
+
     public function test_internal_requests_are_unaffected(): void
     {
         $faculty = User::factory()->create(['role' => 'requestor', 'requestor_type' => 'faculty']);

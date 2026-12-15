@@ -739,7 +739,8 @@
                                 @error('activity_proposal_file')
                                     <p class="mt-2 text-sm text-red-500">{{ $message }}</p>
                                 @enderror
-                                @if (\App\Services\ActivityProposals::enabled())
+                                {{-- DEC15-001 §4: outsiders submit a document without the Draft/Final Copy classification. --}}
+                                @if (\App\Services\ActivityProposals::enabled() && ! $isExternal)
                                     @php $submissionType = old('proposal_submission_type'); @endphp
                                     <fieldset class="mt-4">
                                         <legend class="text-sm font-semibold text-slate-700">Is this the final copy? @unless($editingRequest || ($isExternal && ! $isStudent && ! $isFaculty))<span class="required-asterisk">*</span>@endunless</legend>

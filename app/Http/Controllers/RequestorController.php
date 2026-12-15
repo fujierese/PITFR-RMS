@@ -1318,7 +1318,10 @@ class RequestorController extends Controller
             if (! $editing && ! $user->isOutsider()) {
                 $rules['activity_proposal_file'] = 'required|file|mimes:pdf,jpeg,jpg,png|max:10240';
             }
-            $rules['proposal_submission_type'] = ['required_with:activity_proposal_file', 'nullable', 'in:draft,final'];
+            // DEC15-001 §4: no Draft/Final Copy classification for outsiders.
+            if (! $user->isOutsider()) {
+                $rules['proposal_submission_type'] = ['required_with:activity_proposal_file', 'nullable', 'in:draft,final'];
+            }
         }
         // QA-7: documents were checked when the request was submitted. When editing they
         // are kept as they are, and a new file only replaces one (an urgent request still
@@ -1941,7 +1944,7 @@ class RequestorController extends Controller
                     $fr->addHistory('needs_reschedule', 'Reservation rescheduled by requestor after Priority Override.', $user->getKey());
                 }
                 $fr->addHistory('requestor_edited', 'Request edited by ' . $user->name . ' and returned to pending verification.', $user->getKey());
-                if ($activityProposalFileName && \App\Services\ActivityProposals::enabled()) {
+                if ($activityProposalFileName && \App\Services\ActivityProposals::enabled() && ! $user->isOutsider()) {
                     app(\App\Services\ActivityProposals::class)->recordSubmission($fr, $activityProposalFileName, $request->input('proposal_submission_type', 'draft') === 'final' ? 'final' : 'draft', $user, $request->file('activity_proposal_file')?->getClientOriginalName());
                 }
             } else {
@@ -1952,7 +1955,7 @@ class RequestorController extends Controller
                     $fr->recomputeEquipmentStatus();
                 }
                 $fr->addHistory('submitted', 'Request submitted by ' . $user->name . '.', $user->getKey());
-                if ($activityProposalFileName && \App\Services\ActivityProposals::enabled()) {
+                if ($activityProposalFileName && \App\Services\ActivityProposals::enabled() && ! $user->isOutsider()) {
                     app(\App\Services\ActivityProposals::class)->recordSubmission($fr, $activityProposalFileName, $request->input('proposal_submission_type', 'draft') === 'final' ? 'final' : 'draft', $user, $request->file('activity_proposal_file')?->getClientOriginalName());
                 }
                 if ($isOutsiderInquiry) {
@@ -2038,9 +2041,8 @@ class RequestorController extends Controller
 
         // Additional Part 2: default deadline = 3 working days before the activity, when
         // that is still ahead; otherwise the Supply Office sets one.
-        // Outside requestors without a proposal get no automatic deadline (it is optional for them).
-        if (\App\Services\ActivityProposals::enabled() && ! $fr->proposal_deadline
-            && (! $user->isOutsider() || $fr->activity_proposal_file)) {
+        // DEC15-001 §4: outsiders are outside the Draft/Final Copy track, so no deadline.
+        if (\App\Services\ActivityProposals::enabled() && ! $fr->proposal_deadline && ! $user->isOutsider()) {
             $proposals = app(\App\Services\ActivityProposals::class);
             if ($suggested = $proposals->suggestedDeadline($fr)) {
                 try {

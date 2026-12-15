@@ -2020,7 +2020,8 @@
         </div>
     </div>
 
-    @if(\App\Services\ActivityProposals::enabled() && auth()->check())
+    {{-- DEC15-001 §4: the Draft/Final Copy track is for internal requestors only. --}}
+    @if(\App\Services\ActivityProposals::enabled() && auth()->check() && ! $isOutsiderRequest && ! $request->isOutsiderInquiry())
         @include('requestor.partials.activity-proposal')
     @endif
 

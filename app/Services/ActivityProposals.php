@@ -401,6 +401,7 @@ class ActivityProposals
         $requests = FacilityRequest::query()
             ->whereNotNull('proposal_deadline')
             ->whereIn('status', ['pending', 'approved', 'needs_reschedule'])
+            ->when(Schema::hasColumn('facility_requests', 'outsider_stage'), fn ($q) => $q->whereNull('outsider_stage')) // DEC15-001 §4
             ->with('requester')
             ->get();
 

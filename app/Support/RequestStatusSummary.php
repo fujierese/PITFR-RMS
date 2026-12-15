@@ -163,6 +163,12 @@ class RequestStatusSummary
         if (! ActivityProposals::enabled()) {
             return ['label' => 'Not Tracked', 'tone' => 'slate', 'detail' => null, 'applicable' => false];
         }
+        // DEC15-001 §4: outsiders have no Draft/Final Copy classification or deadline.
+        if ($request->isOutsiderInquiry() || ($request->requester?->isOutsider() ?? false)) {
+            return $request->activity_proposal_file
+                ? ['label' => 'Submitted', 'tone' => 'sky', 'detail' => 'Reviewed with the other requirements.', 'applicable' => false]
+                : ['label' => 'Not Submitted', 'tone' => 'slate', 'detail' => 'Optional for outside requestors.', 'applicable' => false];
+        }
         $summary = app(ActivityProposals::class)->summary($request);
         if ($summary['document'] === 'not_submitted' && ! $request->proposal_deadline) {
             return ['label' => 'Not Submitted', 'tone' => 'slate', 'detail' => 'No activity proposal has been uploaded.', 'applicable' => true];
